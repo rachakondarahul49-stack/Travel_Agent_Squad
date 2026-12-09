@@ -3,7 +3,8 @@
 Job: estimate the full trip cost, compare it with the budget, and if it is over,
 suggest concrete swaps with the money each one saves.
 
-Reads: best flight, best hotel, itinerary from earlier agents; state.request
+Reads: the chosen way to travel (transport agent; best flight if it did not run),
+       best hotel, itinerary from earlier agents; state.request
        (budget_inr, travelers, nights); state.preferences.hotel_class
 Returns: AgentResult(data=BudgetReport)
 
@@ -13,7 +14,8 @@ the LLM. Suggestions are computed from the other agents' alternatives.
 """
 from __future__ import annotations
 
-from travel_agents.contracts import AgentResult, BudgetReport, Status, TripState
+from travel_agents.agents import transport
+from travel_agents.contracts import AgentResult, BudgetReport, Status, TransportOption, TripState
 
 NAME = "budget"
 FOOD_PER_PERSON_DAY = {"budget": 600, "mid": 1200, "luxury": 2500}
@@ -32,15 +34,28 @@ def estimate_budget(total: float, budget: float | None) -> tuple[str, float]:
     return "WITHIN_BUDGET", round(budget - total, 2)
 
 
+def describe(o: TransportOption) -> str:
+    """'the train 12345 Hyderabad–Goa Express (3A)' / 'the IndiGo flight 6E-123' / 'the VRL Travels bus'."""
+    if o.mode == "train":
+        return f"the train {o.service_no} {o.service_name} ({o.travel_class.split()[0]})"
+    if o.mode == "bus":
+        return f"the {o.operator} {o.service_name} bus"
+    return f"the {o.operator} flight {o.service_no}"
+
+
 def run(state: TripState) -> AgentResult:
     req, prefs = state.request, state.preferences
     flights, hotels, days = state.data("flights"), state.data("hotels"), state.data("itinerary")
+    options = state.data("transport")  # flights, trains and buses, the pick first
+    if not options and flights:
+        options = [transport.from_flight(f) for f in flights]
     errors = [f"missing {n} results, cost counted as 0" for n, v in
-              (("flights", flights), ("hotels", hotels), ("itinerary", days)) if not v]
+              (("transport", options), ("hotels", hotels), ("itinerary", days)) if not v]
 
     pax, nights, n_days = req.travelers, req.nights, (req.end_date - req.start_date).days + 1
     rooms = (pax + 1) // 2
-    flight = flights[0].price_inr * 2 * pax if flights else 0.0  # round trip, same fare assumed for return
+    chosen = options[0] if options else None
+    flight = chosen.price_inr * 2 * pax if chosen else 0.0  # round trip, same fare assumed for return
     hotel = hotels[0].price_per_night_inr * nights * rooms if hotels else 0.0
     activities = sum(d.est_cost_inr for d in days) * pax if days else 0.0
     other = FOOD_PER_PERSON_DAY.get(prefs.hotel_class, 1200) * pax * n_days + LOCAL_TRANSPORT_PER_DAY * n_days
@@ -50,11 +65,11 @@ def run(state: TripState) -> AgentResult:
 
     tips: list[str] = []
     if status == "OVER_BUDGET":
-        if flights and len(flights) > 1:
-            cheap = min(flights, key=lambda f: f.price_inr)
-            save = (flights[0].price_inr - cheap.price_inr) * 2 * pax
+        if chosen and len(options) > 1:
+            cheap = min(options, key=lambda o: o.price_inr)
+            save = (chosen.price_inr - cheap.price_inr) * 2 * pax
             if save > 0:
-                tips.append(f"Take {cheap.airline} {cheap.flight_no} instead: saves Rs {save:,.0f}")
+                tips.append(f"Take {describe(cheap)} instead: saves Rs {save:,.0f}")
         if hotels and len(hotels) > 1:
             cheap = min(hotels, key=lambda h: h.price_per_night_inr)
             save = (hotels[0].price_per_night_inr - cheap.price_per_night_inr) * nights * rooms
@@ -69,7 +84,7 @@ def run(state: TripState) -> AgentResult:
         if not tips:
             tips.append("Shorten the trip by a day or raise the budget")
 
-    report = BudgetReport(flight_inr=flight, hotel_inr=hotel, activities_inr=activities, food_transport_inr=other,
+    report = BudgetReport(flight_inr=flight, transport_mode=chosen.mode if chosen else "flight", hotel_inr=hotel, activities_inr=activities, food_transport_inr=other,
                           total_inr=total, budget_inr=req.budget_inr, status=status, difference_inr=diff,
                           suggestions=tips)
     return AgentResult(agent=NAME, status=Status.PARTIAL if errors else Status.OK, data=report, errors=errors)

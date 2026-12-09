@@ -10,7 +10,8 @@
 3. `_clean()` drops unknown tags and fixes invalid values either way.
 
 ## Where it fits
-Runs first. Hotels use `hotel_class` and `interests`; flights use `nonstop_only`; itinerary
+Runs first. Hotels use `hotel_class` and `interests`; flights use `nonstop_only`; the transport agent uses
+`travel_mode` ("by train" -> train first) and `hotel_class` (train class, bus type); itinerary
 uses `pace`, `interests` and `avoid`; budget uses `hotel_class` for food costs.
 
 ## Improvements you can own

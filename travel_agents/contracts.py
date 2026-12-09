@@ -58,6 +58,7 @@ class Preferences(BaseModel):  # agent: preferences (Jayasree)
     pace: str = Field(default="moderate", description="relaxed, moderate or packed")
     interests: list[str] = Field(default_factory=list, description="interest tags, e.g. beach, food")
     nonstop_only: bool = False
+    travel_mode: str = Field(default="any", description="any, flight, train or bus")
     avoid: list[str] = Field(default_factory=list, description="interest tags to skip")
 
 
@@ -69,6 +70,25 @@ class FlightOption(BaseModel):  # agent: flights (Sathwika)
     price_inr: float
     stops: int = 0
     duration_min: int = 0
+
+
+class TransportOption(BaseModel):  # agent: transport (TL, Architecture & Integration)
+    """One way to reach the destination: a flight, a train or a bus, in one class."""
+
+    mode: str = Field(description="flight, train or bus")
+    operator: str = Field(description="Airline, 'Indian Railways' or the bus operator")
+    service_no: str = Field(description="Flight number, 5-digit train number or bus service code")
+    service_name: str = Field(default="", description="e.g. train name or bus type")
+    travel_class: str = Field(default="", description="e.g. Economy, 3A, SL, CC, AC Sleeper")
+    depart: str
+    arrive: str
+    duration_min: int
+    door_to_door_min: int = Field(description="duration plus getting to the airport/station and check-in")
+    price_inr: float = Field(description="Fare per person, one way")
+    stops: int = 0
+    overnight: bool = False
+    availability: str = Field(default="AVAILABLE", description="AVAILABLE n, RAC n or WL n (trains)")
+    highlights: list[str] = Field(default_factory=list, description="Why it is listed, e.g. Cheapest")
 
 
 class HotelOption(BaseModel):  # agent: hotels (Sumegha Reddy)
@@ -94,13 +114,14 @@ class Alert(BaseModel):  # agent: weather (Bhavya)
 
 
 class BudgetReport(BaseModel):  # agent: budget (Sriharsha)
-    flight_inr: float
+    flight_inr: float = Field(description="Round-trip travel to the destination for the group, whichever mode was picked (see transport_mode)")
     hotel_inr: float
     activities_inr: float
     food_transport_inr: float = 0
     total_inr: float
     budget_inr: float | None
     status: str = Field(examples=["WITHIN_BUDGET", "OVER_BUDGET", "NO_BUDGET"])
+    transport_mode: str = Field(default="flight", description="Mode counted in flight_inr: flight, train or bus")
     difference_inr: float = 0
     suggestions: list[str] = Field(default_factory=list)
 
@@ -148,6 +169,7 @@ class TripState(BaseModel):
 OUTPUT_TYPES: dict[str, Any] = {
     "preferences": Preferences,
     "flights": list[FlightOption],
+    "transport": list[TransportOption],
     "hotels": list[HotelOption],
     "weather": list[Alert],
     "itinerary": list[DayPlan],

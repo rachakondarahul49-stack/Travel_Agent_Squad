@@ -37,11 +37,12 @@ Try it in the Chat tab: *"Plan a relaxed veg trip from Hyderabad to Goa on 10 Ja
 | --- | --- | --- |
 | Preferences | Gemini structured extraction, keyword parser fallback | User message |
 | Flights | Searches and ranks by price + travel time, non-stop filter | Simulated schedule from real city distances (no free flight API) |
+| Train & bus compare | Adds trains (IRCTC classes SL/3A/2A/1A/CC/EC, Rajdhani, Shatabdi, Vande Bharat) and buses (state RTCs and private operators, sleeper/seater) next to the flights, then picks the best mode door to door for your class, budget and trip length, or the mode you ask for ("by train") | Simulated timetable from real distances and published fare rules (no free IRCTC/redBus API) |
 | Hotels | Ranks by rating, class fit, area vs. interests, budget cap | Simulated inventory with real brands/areas |
 | Weather & Local Info | Live forecast alerts, seasonal fallback, visa/safety/food tips | Open-Meteo (free, no key) + knowledge base |
 | Itinerary (RAG) | Retrieves places, Gemini plans days (only retrieved places), greedy fallback, rain-aware | Knowledge base of 10 cities, Supabase pgvector or local search |
-| Budget | Full cost incl. food and local travel, over/under status, concrete savings | Other agents' results |
-| Orchestrator | Parses free-text chat, asks for missing details, runs the graph, waits for approval before booking | All of the above |
+| Budget | Full cost incl. food and local travel, over/under status, concrete savings (e.g. "take the train instead") | Other agents' results |
+| Orchestrator | Parses free-text chat, asks for missing details, runs the graph, waits for approval before booking the chosen flight, train or bus | All of the above |
 
 Supported cities: Goa, Jaipur, Delhi, Mumbai, Hyderabad, Bengaluru, Kochi, Udaipur, Varanasi, Chennai
 (add more in `travel_agents/data/destinations.py`). See [CONTRIBUTING.md](CONTRIBUTING.md) to change an agent.

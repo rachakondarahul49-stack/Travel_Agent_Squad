@@ -25,16 +25,19 @@ EXAMPLES = [
     "Mumbai to Udaipur on 5 Feb for 3 days, couple, budget 50k, love history and lakes",
     "Bengaluru to Jaipur on 14 Mar for 4 days, family of 4, packed schedule, budget 90k",
     "Delhi to Varanasi on 20 Feb for 2 days, solo, temples and food, non-stop flights only",
+    "Chennai to Bengaluru on 6 Mar for 2 days, 3 friends, budget 15k, by train",
 ]
 
 AGENT_LABELS = {
     "preferences": ("Preferences", "🧭"),
     "flights": ("Flights", "✈️"),
+    "transport": ("Train & bus compare", "🚆"),
     "hotels": ("Hotels", "🏨"),
     "weather": ("Weather & local info", "🌤️"),
     "itinerary": ("Itinerary (RAG)", "🗺️"),
     "budget": ("Budget", "💰"),
 }
+MODE_LABELS = {"flight": ("Flight", "✈️"), "train": ("Train", "🚆"), "bus": ("Bus", "🚌")}
 ALERT_ICONS = {"weather": "🌤️", "visa": "🛂", "safety": "🛟", "food": "🍛"}
 
 STATUS_BADGES = {
@@ -82,7 +85,7 @@ def render_empty() -> str:
 <div class="tas-empty">
   <div class="tas-empty-icon">🧳</div>
   <h3>Your trip plan will appear here</h3>
-  <p>Describe a trip in the chat or fill in the form. Six agents work on it together,
+  <p>Describe a trip in the chat or fill in the form. Seven agents work on it together,
      then you review the plan and approve the booking.</p>
   <div class="tas-steps">{steps}<div class="tas-step tas-step-hitl"><span>✅</span><b>You approve</b></div></div>
 </div>"""
@@ -104,7 +107,7 @@ def _summary(req: dict, budget: dict | None) -> str:
 <div class="tas-hero-card">
   <div class="tas-route">
     <div><span class="tas-sub">From</span><div class="tas-city">{_e(req["origin"])}</div></div>
-    <div class="tas-plane">✈</div>
+    <div class="tas-plane">{_e(MODE_LABELS.get((budget or {}).get("transport_mode"), ("", "✈"))[1])}</div>
     <div><span class="tas-sub">To</span><div class="tas-city">{_e(req["destination"])}</div></div>
   </div>
   <div class="tas-facts">
@@ -137,6 +140,74 @@ def _flights(flights: list[dict] | None, travelers: int) -> str:
   </div>
   <div class="tas-price">{_inr(best["price_inr"])} <span class="tas-sub">per person, one way · {travelers} traveler(s)</span></div>
   {f'<details><summary>Other options</summary><ul class="tas-list">{alts}</ul></details>' if alts else ""}
+</div>"""
+
+
+def _option_title(o: dict) -> str:
+    if o["mode"] == "train":
+        return f'{_e(o["service_name"])} <span class="tas-muted">{_e(o["service_no"])}</span>'
+    if o["mode"] == "bus":
+        return f'{_e(o["operator"])} <span class="tas-muted">{_e(o["service_no"])}</span>'
+    return f'{_e(o["operator"])} <span class="tas-muted">{_e(o["service_no"])}</span>'
+
+
+def _option_detail(o: dict) -> str:
+    if o["mode"] == "flight":
+        return f'{_e(o.get("service_name") or "")} · {_e(o.get("travel_class") or "Economy")}'
+    if o["mode"] == "bus":
+        return f'{_e(o.get("service_name") or "")} · {_e(o.get("travel_class") or "")}'
+    return _e(o.get("travel_class") or "")
+
+
+def _short_date(stamp: str) -> str:
+    return f"{date.fromisoformat(stamp[:10]):%a %d %b}"
+
+
+def _transport(options: list[dict] | None, travelers: int) -> str:
+    """Best way to travel (flight, train or bus) plus a side-by-side comparison of the modes."""
+    if not options:
+        return render_message("Getting there", "No flights, trains or buses were found for this route.", "bad")
+    best = options[0]
+    label, icon = MODE_LABELS.get(best["mode"], ("Travel", "🧭"))
+    notes = [h for h in best.get("highlights") or [] if h != "Recommended"]
+    avail = best.get("availability") or ""
+    chip = ""
+    if best["mode"] == "train" and avail:
+        tone = "ok" if avail.startswith("AVAILABLE") else "bad" if avail.startswith("WL") else "warn"
+        chip = f' <span class="tas-chip tas-{tone}">{_e(avail)}</span>'
+    picks = {}
+    for o in options:
+        picks.setdefault(o["mode"], o)
+    rows = "".join(
+        f'<tr class="{"tas-picked" if o is best else ""}"><td>{MODE_LABELS[m][1]} {MODE_LABELS[m][0]}</td>'
+        f'<td>{_duration(o["duration_min"])}</td><td>{_duration(o["door_to_door_min"])}</td>'
+        f'<td><b>{_inr(o["price_inr"])}</b></td><td>{"✓ Pick" if o is best else ""}</td></tr>'
+        for m, o in picks.items() if m in MODE_LABELS
+    )
+    compare = ""
+    if len(picks) > 1:
+        compare = ('<table class="tas-compare"><thead><tr><th>Best by mode</th><th>On board</th><th>Door to door</th>'
+                   f'<th>Fare pp</th><th></th></tr></thead><tbody>{rows}</tbody></table>')
+    alts = "".join(
+        f'<li><span>{MODE_LABELS.get(o["mode"], ("", "•"))[1]} {_option_title(o)}</span>'
+        f'<span>{_e(_short_date(o["depart"]))} {_e(o["depart"][11:])} · {_duration(o["duration_min"])}</span>'
+        f'<b>{_inr(o["price_inr"])}</b></li>'
+        for o in options[1:7]
+    )
+    return f"""
+<div class="tas-card">
+  <div class="tas-card-head"><span>{icon} {label}</span><span class="tas-pill">Best pick</span></div>
+  <div class="tas-big">{_option_title(best)}</div>
+  <div class="tas-muted">{_option_detail(best)}{chip}</div>
+  <div class="tas-times">
+    <div><b>{_e(best["depart"][11:])}</b><span class="tas-sub">{_e(_short_date(best["depart"]))}</span></div>
+    <div class="tas-line"><span>{_duration(best["duration_min"])}</span></div>
+    <div><b>{_e(best["arrive"][11:])}</b><span class="tas-sub">{_e(_short_date(best["arrive"]))}</span></div>
+  </div>
+  <div class="tas-price">{_inr(best["price_inr"])} <span class="tas-sub">per person, one way · {travelers} traveler(s)</span></div>
+  {f'<ul class="tas-why">{"".join(f"<li>{_e(n)}</li>" for n in notes)}</ul>' if notes else ""}
+  {compare}
+  {f'<details><summary>Other ways to travel</summary><ul class="tas-list">{alts}</ul></details>' if alts else ""}
 </div>"""
 
 
@@ -191,7 +262,8 @@ def _itinerary(days: list[dict] | None) -> str:
 def _budget(b: dict | None) -> str:
     if not b:
         return ""
-    parts = [("Flights", b["flight_inr"], "#2563eb"), ("Hotel", b["hotel_inr"], "#7c3aed"),
+    travel = {"train": "Train tickets", "bus": "Bus tickets"}.get(b.get("transport_mode"), "Flights")
+    parts = [(travel, b["flight_inr"], "#2563eb"), ("Hotel", b["hotel_inr"], "#7c3aed"),
              ("Activities", b["activities_inr"], "#059669"), ("Food & local travel", b.get("food_transport_inr", 0), "#f59e0b")]
     total = b["total_inr"] or 1
     bar = "".join(f'<span style="width:{v / total * 100:.1f}%;background:{c}" title="{_e(n)}"></span>' for n, v, c in parts if v)
@@ -244,7 +316,10 @@ def render_plan(out: dict, request: dict | None = None) -> str:
     nights = 1
     if req.get("start_date"):
         nights = max((date.fromisoformat(str(req["end_date"])) - date.fromisoformat(str(req["start_date"]))).days, 1)
-    html.append(f'<div class="tas-grid">{_flights(flights, int(req.get("travelers") or 1))}{_hotels(hotels, nights)}</div>')
+    travelers = int(req.get("travelers") or 1)
+    options = _data(results, "transport")
+    getting_there = _transport(options, travelers) if options or "transport" in results else _flights(flights, travelers)
+    html.append(f'<div class="tas-grid">{getting_there}{_hotels(hotels, nights)}</div>')
     html.append(_itinerary(_data(results, "itinerary")))
     html.append(_alerts(_data(results, "weather")))
     html.append(_budget(budget))
@@ -265,7 +340,7 @@ def chat_reply(out: dict, request: dict | None) -> str:
             f", within budget with {_inr(b['difference_inr'])} to spare." if b.get("status") == "WITHIN_BUDGET" else
             f", which is {_inr(b['difference_inr'])} over budget." if b.get("status") == "OVER_BUDGET" else "."))
     if out.get("status") == "AWAITING_APPROVAL":
-        lines.append("Have a look at the flights, hotel and day-by-day plan, then press **Approve & book** "
+        lines.append("Have a look at the travel options, hotel and day-by-day plan, then press **Approve & book** "
                      "(or type *approve* / *reject*).")
     return "\n\n".join(lines)
 
@@ -274,6 +349,9 @@ def render_booking(out: dict) -> str:
     if out.get("status") == "REJECTED":
         return render_message("Booking cancelled", "Nothing was booked. Change the details and plan again whenever you like.", "neutral")
     b = out.get("booking") or {}
+    mode = b.get("mode") or ("flight" if b.get("flight") else None)
+    label, icon = MODE_LABELS.get(mode, ("Travel", "🧭"))
+    travel = b.get("travel") or b.get("flight") or "—"
     return f"""
 <div class="tas-card tas-confirm">
   <div class="tas-confirm-icon">🎉</div>
@@ -281,7 +359,7 @@ def render_booking(out: dict) -> str:
   <p class="tas-muted">Booking reference</p>
   <div class="tas-ref">{_e(b.get("reference", "—"))}</div>
   <ul class="tas-list">
-    <li><span>✈️ Flight</span><b>{_e(b.get("flight") or "—")}</b></li>
+    <li><span>{icon} {label}</span><b>{_e(travel)}</b></li>
     <li><span>🏨 Hotel</span><b>{_e(b.get("hotel") or "—")}</b></li>
     <li><span>Status</span><b>{_e(b.get("status", ""))}</b></li>
   </ul>
@@ -356,10 +434,10 @@ def build_demo(agent_app) -> gr.Blocks:
 <div class="tas-header">
   <div>
     <div class="tas-brand">🧳 Travel Tutor</div>
-    <p>Six AI agents plan your flights, hotel, weather checks, day-by-day itinerary and budget.
+    <p>Seven AI agents compare flights, trains and buses, then plan your hotel, weather checks, day-by-day itinerary and budget.
        Nothing is booked until <b>you</b> approve it.</p>
   </div>
-  <div class="tas-flow">Preferences → Flights · Hotels · Weather → Itinerary → Budget → <b>Your approval</b> → Book</div>
+  <div class="tas-flow">Preferences → Flights → Train &amp; bus compare · Hotels · Weather → Itinerary → Budget → <b>Your approval</b> → Book</div>
 </div>""")
         with gr.Row(equal_height=False):
             with gr.Column(scale=4, min_width=360, elem_classes="tas-left"):
@@ -388,7 +466,7 @@ def build_demo(agent_app) -> gr.Blocks:
                             budget = gr.Number(label="Total budget (₹)", value=40000, minimum=0, step=1000)
                         prefs = gr.Textbox(label="Preferences", lines=2,
                                            value="Relaxed veg trip, love beaches and food",
-                                           placeholder="Food, pace, interests, hotel class, non-stop flights...")
+                                           placeholder="Food, pace, interests, hotel class, by train / bus / flight...")
                         plan_btn = gr.Button("✨ Plan my trip", variant="primary", size="lg")
                 reset = gr.Button("Start over", variant="secondary", size="sm")
             with gr.Column(scale=6, min_width=420, elem_classes="tas-right"):
@@ -404,7 +482,7 @@ def build_demo(agent_app) -> gr.Blocks:
 
                 dashboard = gr.HTML(render_empty())
 
-        gr.HTML('<div class="tas-footer">Flights and hotels use simulated data · Weather from Open-Meteo · '
+        gr.HTML('<div class="tas-footer">Flights, trains, buses and hotels use simulated data · Weather from Open-Meteo · '
                 'REST API at <a href="/docs" target="_blank">/docs</a></div>')
 
         loading = dict(fn=lambda: render_status("PLANNING"), outputs=status)
@@ -474,6 +552,12 @@ CSS = """
 .tas-times > div:not(.tas-line) { display:flex; flex-direction:column; } .tas-times b { font-size:20px; }
 .tas-line { flex:1; text-align:center; font-size:12px; color:#64748b; border-bottom:2px solid #e2e8f0; padding-bottom:4px; }
 .tas-price { font-size:22px; font-weight:800; color:#4338ca; margin-top:10px; }
+.tas-chip { display:inline-block; margin-left:8px; padding:1px 8px; border-radius:999px; font-size:11.5px; font-weight:700; }
+.tas-why { margin:10px 0 0; padding-left:18px; font-size:13px; color:#334155; } .tas-why li { margin:2px 0; }
+.tas-compare { width:100%; border-collapse:collapse; margin-top:12px; font-size:13px; }
+.tas-compare th { text-align:left; font-weight:600; color:#64748b; font-size:11.5px; padding:4px 6px; border-bottom:1px solid #e2e8f0; }
+.tas-compare td { padding:6px; border-bottom:1px solid #f1f5f9; } .tas-compare tr.tas-picked td { background:#eef2ff; }
+.tas-compare td:last-child { color:#4338ca; font-weight:700; font-size:12px; }
 .tas-stars { color:#f59e0b; letter-spacing:1px; }
 .tas-card details { margin-top:12px; font-size:13.5px; } .tas-card summary { cursor:pointer; color:#4f46e5; font-weight:600; }
 .tas-list { list-style:none; padding:0; margin:8px 0 0; }
