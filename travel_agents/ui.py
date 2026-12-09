@@ -460,6 +460,7 @@ def build_demo(agent_app) -> gr.Blocks:
 
     with gr.Blocks(title="Travel Tutor · AI trip planner") as demo:
         thread = gr.State("")
+        account = gr.HTML("", elem_classes="tas-account")
         gr.HTML("""
 <div class="tas-header">
   <div>
@@ -529,7 +530,16 @@ def build_demo(agent_app) -> gr.Blocks:
         approve_btn.click(lambda t, h: on_decide(t, True, h), [thread, chatbot], [thread, dashboard, status, approval, chatbot])
         reject_btn.click(lambda t, h: on_decide(t, False, h), [thread, chatbot], [thread, dashboard, status, approval, chatbot])
         reset.click(on_reset, None, [thread, chatbot, dashboard, status, approval])
+        demo.load(render_account, None, account)
     return demo
+
+
+def render_account(request: gr.Request) -> str:
+    """'Signed in as …' with a sign-out link (the user comes from the login cookie, see auth.py)."""
+    user = getattr(request, "username", None)
+    if not user:
+        return ""
+    return f'<div class="tas-account-bar">Signed in as <b>{_e(user)}</b> · <a href="/logout">Sign out</a></div>'
 
 
 def _request_from_state(agent_app, thread: str) -> dict | None:
@@ -548,6 +558,8 @@ THEME = gr.themes.Soft(
 
 CSS = """
 .gradio-container { max-width: 1280px !important; margin: 0 auto; }
+.tas-account-bar { text-align:right; font-size:13px; color:#475569; margin-bottom:-4px; }
+.tas-account-bar a { color:#4f46e5; }
 .tas-header { display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:flex-end;
   padding:28px 30px; border-radius:20px; color:#fff;
   background: linear-gradient(120deg,#312e81 0%,#4f46e5 45%,#0ea5e9 100%); box-shadow:0 10px 30px rgba(79,70,229,.25); }

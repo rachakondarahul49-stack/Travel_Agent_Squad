@@ -1,3 +1,16 @@
+---
+title: Travel Tutor
+emoji: 🧳
+colorFrom: indigo
+colorTo: blue
+sdk: gradio
+sdk_version: 6.33.0
+python_version: "3.12"
+app_file: app.py
+pinned: false
+short_description: Multi-agent trip planner for Indian cities (sign-in required)
+---
+
 # Travel Tutor
 
 Travel Tutor is a multi-agent travel planner built by the Travel Agent Squad (this repository).
@@ -31,7 +44,7 @@ cp .env.example .env    # add your GEMINI_API_KEY (optional for tests)
 pytest -q
 python app.py           # http://localhost:7860
 ```
-Try it in the Chat tab: *"Plan a relaxed veg trip from Hyderabad to Goa on 10 Jan for 3 days, 2 people, budget 40k"*.
+Open http://localhost:7860, create an account (sign-in is required everywhere, including the REST API), then try it in the Chat tab: *"Plan a relaxed veg trip from Hyderabad to Goa on 10 Jan for 3 days, 2 people, budget 40k"*.
 
 | Agent | What it does now | Data source |
 | --- | --- | --- |
@@ -47,4 +60,5 @@ Try it in the Chat tab: *"Plan a relaxed veg trip from Hyderabad to Goa on 10 Ja
 Supported cities: Goa, Jaipur, Delhi, Mumbai, Hyderabad, Bengaluru, Kochi, Udaipur, Varanasi, Chennai
 (add more in `travel_agents/data/destinations.py`). See [CONTRIBUTING.md](CONTRIBUTING.md) to change an agent.
 Architecture and how it maps to the deployment guide: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Hosting on Hugging Face Spaces with login: [docs/DEPLOY.md](docs/DEPLOY.md).
 New to the code? Start with your agent's guide in [docs/onboarding](docs/onboarding/README.md).
