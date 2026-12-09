@@ -15,7 +15,8 @@ keys only go into the **Secrets** boxes on Hugging Face and GitHub.
 2. Go to https://huggingface.co/new-space.
 3. **Space name**: `travel-tutor`. **License**: leave empty or pick MIT.
 4. **Select the Space SDK**: click **Gradio**, template **Blank**.
-5. **Space hardware**: **CPU basic · Free**.
+5. **Space hardware**: **ZeroGPU · Free** (free accounts can't pick CPU basic for Gradio Spaces any more;
+   `app.py` has an unused `@spaces.GPU` function so the app starts there).
 6. Visibility: **Public** (a private Space makes your reviewer log in to Hugging Face too; our own login protects the app).
 7. Click **Create Space**. Leave the page it opens; we'll fill it from GitHub.
 
