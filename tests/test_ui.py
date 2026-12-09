@@ -73,3 +73,19 @@ def test_old_flight_only_results_still_render():
          "price_inr": 4000, "stops": 0, "duration_min": 75}]}}}
     assert "6E-1" in render_plan(out)
     assert "6E-1" in render_booking({"status": "BOOKED", "booking": {"flight": "6E-1"}})
+
+
+def test_pick_buttons_only_while_awaiting_approval(planned):
+    _, out, req = planned
+    html = render_plan(out, req)
+    others = [o["service_no"] for o in out["results"]["transport"]["data"][1:]]
+    assert html.count('class="tas-pick"') >= 2 and f'data-pick="{others[0]}"' in html
+    assert "✓ Picked" in html
+    assert 'class="tas-pick"' not in render_plan({**out, "status": "COMPLETED"}, req)
+
+
+def test_pick_button_value_is_sanitised():
+    from travel_agents.ui import _pick_button
+
+    html = _pick_button({"service_no": '6E-1"><script>x</script>'})
+    assert 'data-pick="6E-1scriptxscript"' in html and "<script>" not in html

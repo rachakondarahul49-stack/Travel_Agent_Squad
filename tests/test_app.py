@@ -32,3 +32,13 @@ def test_bad_dates_rejected(client):
 
 def test_ui_loads(client):
     assert client.get("/").status_code == 200
+
+
+def test_pick_endpoint(client):
+    trip = {"origin": "Hyderabad", "destination": "Goa", "start_date": "2027-01-10", "end_date": "2027-01-12", "travelers": 2}
+    options = client.post("/plan", json={"thread_id": "api-4", "trip": trip}).json()["results"]["transport"]["data"]
+    bus = next(o for o in options if o["mode"] == "bus")
+    r = client.post("/pick", json={"thread_id": "api-4", "service_no": bus["service_no"]})
+    assert r.status_code == 200 and r.json()["results"]["budget"]["data"]["transport_mode"] == "bus"
+    assert client.post("/pick", json={"thread_id": "api-4", "service_no": "NOPE"}).status_code == 400
+    assert client.post("/approve", json={"thread_id": "api-4", "approved": True}).json()["booking"]["mode"] == "bus"
