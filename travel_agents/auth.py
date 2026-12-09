@@ -321,30 +321,34 @@ def render_login(mode: str = "signin", error: str = "", username: str = "", need
     return f"""<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{'Create account' if signup else 'Sign in'} · Travel Tutor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,700..900&family=Hind:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   * {{ box-sizing: border-box; }}
   body {{ margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
-         font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #1f2937;
-         background: linear-gradient(135deg, #eef2ff 0%, #ecfeff 100%); }}
-  .card {{ width: 100%; max-width: 380px; background: #fff; border-radius: 16px; padding: 28px;
-          box-shadow: 0 10px 30px rgba(15, 23, 42, .08); }}
-  .brand {{ font-size: 24px; font-weight: 700; }}
-  p.sub {{ margin: 4px 0 20px; color: #6b7280; font-size: 14px; }}
-  label {{ display: block; font-size: 13px; font-weight: 600; margin-bottom: 14px; }}
-  input {{ display: block; width: 100%; margin-top: 6px; padding: 10px 12px; font-size: 15px;
-          border: 1px solid #d1d5db; border-radius: 10px; }}
-  input:focus {{ outline: 2px solid #6366f1; border-color: transparent; }}
-  button {{ width: 100%; padding: 11px; font-size: 15px; font-weight: 600; color: #fff; background: #4f46e5;
-           border: 0; border-radius: 10px; cursor: pointer; margin-top: 4px; }}
-  button:hover {{ background: #4338ca; }}
-  .err {{ background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; padding: 10px 12px;
-         border-radius: 10px; font-size: 14px; margin-bottom: 14px; }}
-  .switch {{ text-align: center; font-size: 14px; margin-top: 16px; color: #6b7280; }}
-  a {{ color: #4f46e5; }}
+         font-family: Hind, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #22262A;
+         background: #ECEEEA; }}
+  .card {{ width: 100%; max-width: 400px; background: #fff; border: 1px solid #D3D7D0; border-radius: 8px; padding: 30px; }}
+  .brand {{ display: inline-block; font-family: Archivo, "Arial Narrow", sans-serif; font-stretch: 75%; font-weight: 900;
+           font-size: 30px; line-height: 1; color: #000; background: #F6C700; border: 3px solid #000;
+           padding: 10px 18px 8px; box-shadow: inset 0 0 0 3px #F6C700, inset 0 0 0 5px #000; }}
+  p.sub {{ margin: 16px 0 22px; color: #5B625C; font-size: 15.5px; }}
+  label {{ display: block; font-size: 14px; font-weight: 600; margin-bottom: 16px; }}
+  input {{ display: block; width: 100%; margin-top: 6px; padding: 10px 12px; font: inherit; font-weight: 400; font-size: 16px;
+          border: 1px solid #C4C9C1; border-radius: 4px; }}
+  input:focus-visible {{ outline: 3px solid #F6C700; outline-offset: 1px; border-color: #1F4E8C; }}
+  button {{ width: 100%; padding: 12px; font: inherit; font-size: 16px; font-weight: 600; color: #fff; background: #1F4E8C;
+           border: 0; border-radius: 6px; cursor: pointer; margin-top: 4px; }}
+  button:hover {{ background: #15386A; }}
+  button:focus-visible, a:focus-visible {{ outline: 3px solid #F6C700; outline-offset: 2px; }}
+  .err {{ background: #FAEFF0; color: #7A2832; border-left: 4px solid #8C2F39; padding: 10px 12px;
+         font-size: 14.5px; margin-bottom: 16px; }}
+  .switch {{ text-align: center; font-size: 14.5px; margin-top: 18px; color: #5B625C; }}
+  a {{ color: #1F4E8C; font-weight: 600; }}
 </style></head>
 <body><main class="card">
-  <div class="brand">🧳 Travel Tutor</div>
-  <p class="sub">{'Create an account to plan trips.' if signup else 'Sign in to plan your trip.'}</p>
+  <div class="brand">Travel Tutor</div>
+  <p class="sub">{'Create an account to plan trips around India.' if signup else 'Sign in to plan your trip.'}</p>
   {err}
   <form method="post" action="{action}">
     <label>Username<input name="username" value="{escape(username)}" autocomplete="username" required

@@ -79,15 +79,16 @@ def render_status(status: str) -> str:
 
 def render_empty() -> str:
     steps = "".join(
-        f'<div class="tas-step"><span>{icon}</span><b>{_e(label)}</b></div>' for label, icon in AGENT_LABELS.values()
+        f'<li class="tas-step"><span>{icon}</span>{_e(label)}</li>' for label, icon in AGENT_LABELS.values()
     )
     return f"""
 <div class="tas-empty">
-  <div class="tas-empty-icon">🧳</div>
-  <h3>Your trip plan will appear here</h3>
-  <p>Describe a trip in the chat or fill in the form. Seven agents work on it together,
-     then you review the plan and approve the booking.</p>
-  <div class="tas-steps">{steps}<div class="tas-step tas-step-hitl"><span>✅</span><b>You approve</b></div></div>
+  <div class="tas-empty-text">
+    <h3>Your trip plan will appear here</h3>
+    <p>Describe a trip in the chat or fill in the form. Seven agents work on it in turn,
+       then the plan stops and waits for you before anything is booked.</p>
+  </div>
+  <ol class="tas-steps">{steps}<li class="tas-step tas-step-hitl"><span>✅</span>You approve</li></ol>
 </div>"""
 
 
@@ -105,10 +106,10 @@ def _summary(req: dict, budget: dict | None) -> str:
         cap = f'<span class="tas-sub">of {_inr(budget["budget_inr"])} budget</span>'
     return f"""
 <div class="tas-hero-card">
-  <div class="tas-route">
-    <div><span class="tas-sub">From</span><div class="tas-city">{_e(req["origin"])}</div></div>
-    <div class="tas-plane">{_e(MODE_LABELS.get((budget or {}).get("transport_mode"), ("", "✈"))[1])}</div>
-    <div><span class="tas-sub">To</span><div class="tas-city">{_e(req["destination"])}</div></div>
+  <div class="tas-route" aria-label="From {_e(req["origin"])} to {_e(req["destination"])}">
+    <div class="tas-board"><span class="tas-city">{_e(req["origin"])}</span></div>
+    <div class="tas-track" aria-hidden="true"><span>{_e(MODE_LABELS.get((budget or {}).get("transport_mode"), ("", "✈️"))[1])}</span></div>
+    <div class="tas-board"><span class="tas-city">{_e(req["destination"])}</span></div>
   </div>
   <div class="tas-facts">
     <div><span class="tas-sub">Dates</span><b>{start:%d %b} – {end:%d %b %Y}</b></div>
@@ -268,18 +269,18 @@ def _itinerary(days: list[dict] | None) -> str:
         acts = "".join(f"<li>{_e(a)}</li>" for a in d.get("activities", [])) or "<li>Free time to explore</li>"
         cost = f'<span class="tas-pill">{_inr(d.get("est_cost_inr", 0))} pp</span>' if d.get("est_cost_inr") else ""
         cards.append(
-            f'<div class="tas-day"><div class="tas-day-head"><div class="tas-day-num">Day {d["day"]}</div>'
-            f'<div class="tas-sub">{when:%a, %d %b}</div>{cost}</div><ul>{acts}</ul></div>'
+            f'<li class="tas-day"><div class="tas-day-head"><div class="tas-day-num">Day {d["day"]}</div>'
+            f'<div class="tas-sub">{when:%a, %d %b}</div>{cost}</div><ul>{acts}</ul></li>'
         )
-    return f'<div class="tas-section"><h4>Day-by-day itinerary</h4><div class="tas-days">{"".join(cards)}</div></div>'
+    return f'<div class="tas-section"><h4>Day-by-day itinerary</h4><ol class="tas-days">{"".join(cards)}</ol></div>'
 
 
 def _budget(b: dict | None) -> str:
     if not b:
         return ""
     travel = {"train": "Train tickets", "bus": "Bus tickets"}.get(b.get("transport_mode"), "Flights")
-    parts = [(travel, b["flight_inr"], "#2563eb"), ("Hotel", b["hotel_inr"], "#7c3aed"),
-             ("Activities", b["activities_inr"], "#059669"), ("Food & local travel", b.get("food_transport_inr", 0), "#f59e0b")]
+    parts = [(travel, b["flight_inr"], "#1F4E8C"), ("Hotel", b["hotel_inr"], "#8C2F39"),
+             ("Activities", b["activities_inr"], "#2E7D4F"), ("Food & local travel", b.get("food_transport_inr", 0), "#D9A400")]
     total = b["total_inr"] or 1
     bar = "".join(f'<span style="width:{v / total * 100:.1f}%;background:{c}" title="{_e(n)}"></span>' for n, v, c in parts if v)
     rows = "".join(
@@ -462,14 +463,11 @@ def build_demo(agent_app) -> gr.Blocks:
         thread = gr.State("")
         account = gr.HTML("", elem_classes="tas-account")
         gr.HTML("""
-<div class="tas-header">
-  <div>
-    <div class="tas-brand">🧳 Travel Tutor</div>
-    <p>Seven AI agents compare flights, trains and buses, then plan your hotel, weather checks, day-by-day itinerary and budget.
-       Nothing is booked until <b>you</b> approve it.</p>
-  </div>
-  <div class="tas-flow">Preferences → Flights → Train &amp; bus compare · Hotels · Weather → Itinerary → Budget → <b>Your approval</b> → Book</div>
-</div>""")
+<header class="tas-header">
+  <div class="tas-brand"><span>Travel Tutor</span></div>
+  <p>Plan a trip within India. Seven agents compare flights, trains and buses, pick a hotel, check the weather
+     and build a day-by-day plan with a budget. Nothing is booked until you approve it.</p>
+</header>""")
         with gr.Row(equal_height=False):
             with gr.Column(scale=4, min_width=360, elem_classes="tas-left"):
                 with gr.Tabs():
@@ -498,18 +496,18 @@ def build_demo(agent_app) -> gr.Blocks:
                         prefs = gr.Textbox(label="Preferences", lines=2,
                                            value="Relaxed veg trip, love beaches and food",
                                            placeholder="Food, pace, interests, hotel class, by train / bus / flight...")
-                        plan_btn = gr.Button("✨ Plan my trip", variant="primary", size="lg")
+                        plan_btn = gr.Button("Plan my trip", variant="primary", size="lg")
                 reset = gr.Button("Start over", variant="secondary", size="sm")
             with gr.Column(scale=6, min_width=420, elem_classes="tas-right"):
                 with gr.Row(elem_classes="tas-right-head"):
                     gr.HTML("<h3 class='tas-h'>Your trip</h3>")
                     status = gr.HTML(render_status("READY"))
                 with gr.Column(visible=False, elem_classes="tas-approval") as approval:
-                    gr.HTML("""<div class="tas-approval-text"><b>🔒 Review before booking</b>
-<p>All agents have finished. Booking is the only step that commits anything, so it waits for you. Check the plan below, then decide.</p></div>""")
+                    gr.HTML("""<div class="tas-approval-text"><b>Review before booking</b>
+<p>All agents have finished. Booking is the only step that commits anything, so it waits for you. Check the plan below, then approve or reject it.</p></div>""")
                     with gr.Row():
-                        approve_btn = gr.Button("✅ Approve & book", variant="primary")
-                        reject_btn = gr.Button("✖ Reject", variant="stop")
+                        approve_btn = gr.Button("Approve & book", variant="primary")
+                        reject_btn = gr.Button("Reject", variant="stop")
 
                 dashboard = gr.HTML(render_empty())
                 # Hidden bridge for the Pick buttons inside the dashboard HTML.
@@ -550,97 +548,204 @@ def _request_from_state(agent_app, thread: str) -> dict | None:
     return TripRequest.model_validate(req).model_dump(mode="json") if not isinstance(req, TripRequest) else req.model_dump(mode="json")
 
 
-THEME = gr.themes.Soft(
-    primary_hue="indigo", secondary_hue="sky", neutral_hue="slate",
-    font=[gr.themes.GoogleFont("Inter"), "ui-sans-serif", "system-ui", "sans-serif"],
-    radius_size="lg",
+# Look: an Indian railway platform. The yellow station nameboard (black letters on
+# signal yellow) is the one loud element, used for the route and the brand; the rest
+# is quiet: concrete-grey page, white panels, coach blue for actions.
+#   page #ECEEEA   panel #FFFFFF   line #D3D7D0   ink #22262A
+#   board yellow #F6C700   coach blue #1F4E8C   maroon #8C2F39   signal green #2E7D4F
+COACH_BLUE = gr.themes.Color(
+    name="coach_blue", c50="#EEF3FA", c100="#D9E4F2", c200="#B3C8E4", c300="#82A3CF", c400="#4F79B3",
+    c500="#1F4E8C", c600="#1A447C", c700="#15386A", c800="#112D56", c900="#0C2140", c950="#08162B",
+)
+MAROON = gr.themes.Color(
+    name="maroon", c50="#FAEFF0", c100="#F2D9DC", c200="#E3B1B7", c300="#CE8089", c400="#B0505C",
+    c500="#8C2F39", c600="#7A2832", c700="#66212A", c800="#511A21", c900="#3C1318", c950="#280D10",
+)
+
+THEME = gr.themes.Base(
+    primary_hue=COACH_BLUE, secondary_hue=COACH_BLUE, neutral_hue="stone",
+    font=[gr.themes.GoogleFont("Hind", weights=(400, 500, 600, 700)), "ui-sans-serif", "system-ui", "sans-serif"],
+    radius_size="sm",
+).set(
+    body_background_fill="#ECEEEA", body_text_color="#22262A", body_text_color_subdued="#5B625C",
+    background_fill_primary="#FFFFFF", background_fill_secondary="#F5F6F3",
+    block_background_fill="#FFFFFF", block_border_color="#D3D7D0", block_border_width="1px", block_shadow="none",
+    block_label_text_color="#5B625C", block_title_text_color="#22262A",
+    border_color_primary="#D3D7D0", border_color_accent="#1F4E8C",
+    input_background_fill="#FFFFFF", input_border_color="#C4C9C1", input_border_color_focus="#1F4E8C", input_shadow="none",
+    button_primary_background_fill="#1F4E8C", button_primary_background_fill_hover="#15386A",
+    button_primary_text_color="#FFFFFF", button_primary_border_color="#1F4E8C",
+    button_secondary_background_fill="#FFFFFF", button_secondary_background_fill_hover="#F5F6F3",
+    button_secondary_border_color="#C4C9C1", button_secondary_text_color="#22262A",
+    button_cancel_background_fill="#FFFFFF", button_cancel_background_fill_hover="#FAEFF0",
+    button_cancel_border_color="#8C2F39", button_cancel_text_color="#8C2F39",
+    button_large_text_weight="600", button_small_text_weight="500", button_large_radius="6px", button_small_radius="6px",
+    color_accent_soft="#EEF3FA", shadow_drop="none", shadow_drop_lg="none",
 )
 
 CSS = """
-.gradio-container { max-width: 1280px !important; margin: 0 auto; }
-.tas-account-bar { text-align:right; font-size:13px; color:#475569; margin-bottom:-4px; }
-.tas-account-bar a { color:#4f46e5; }
-.tas-header { display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:flex-end;
-  padding:28px 30px; border-radius:20px; color:#fff;
-  background: linear-gradient(120deg,#312e81 0%,#4f46e5 45%,#0ea5e9 100%); box-shadow:0 10px 30px rgba(79,70,229,.25); }
-.tas-header, .tas-header * { color:#fff !important; }
-.tas-brand { font-size:30px; font-weight:800; letter-spacing:-.02em; }
-.tas-header p { margin:6px 0 0; opacity:.92; max-width:640px; font-size:15px; }
-.tas-flow { font-size:12.5px; background:rgba(255,255,255,.15); padding:8px 14px; border-radius:999px; backdrop-filter: blur(4px); }
-.tas-h { margin:0; font-size:20px; font-weight:700; }
+@import url('https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,500..900&display=swap');
+.gradio-container { max-width: 1240px !important; margin: 0 auto; --tt-yellow:#F6C700; --tt-blue:#1F4E8C;
+  --tt-maroon:#8C2F39; --tt-green:#2E7D4F; --tt-line:#D3D7D0; --tt-ink:#22262A; --tt-sub:#5B625C;
+  --tt-display:'Archivo', 'Arial Narrow', sans-serif; }
+.gradio-container :focus-visible { outline: 3px solid var(--tt-yellow) !important; outline-offset: 2px; }
+footer { opacity:.7; }
+
+/* Header: the brand is a small station nameboard */
+.tas-account-bar { text-align:right; font-size:14px; color:var(--tt-sub); margin-bottom:-8px; }
+.tas-account-bar a { color:var(--tt-blue); font-weight:600; }
+.tas-header { display:flex; flex-wrap:wrap; align-items:center; gap:14px 28px; padding:6px 0 14px;
+  border-bottom:1px solid var(--tt-line); }
+.tas-brand span { display:inline-block; font-family:var(--tt-display); font-stretch:75%; font-weight:850;
+  font-size:30px; line-height:1; letter-spacing:.01em; color:#000; background:var(--tt-yellow);
+  padding:10px 18px 8px; border:3px solid #000; box-shadow:inset 0 0 0 3px var(--tt-yellow), inset 0 0 0 5px #000; }
+.tas-header p { margin:0; max-width:62ch; font-size:15.5px; line-height:1.5; color:var(--tt-sub); }
+
+/* Right column head and status */
+.tas-h { margin:0; font-family:var(--tt-display); font-stretch:87.5%; font-size:24px; font-weight:800; }
 .tas-right-head { align-items:center; justify-content:space-between; }
-.tas-status { display:inline-flex; align-items:center; gap:8px; padding:6px 14px; border-radius:999px; font-size:13px; font-weight:600; float:right; }
+.tas-status { display:inline-flex; align-items:center; gap:8px; padding:5px 12px; border-radius:4px;
+  font-size:14px; font-weight:600; float:right; }
 .tas-dot { width:8px; height:8px; border-radius:50%; background:currentColor; }
-.tas-neutral { background:#f1f5f9; color:#475569; } .tas-info { background:#e0f2fe; color:#0369a1; }
-.tas-warn { background:#fef3c7; color:#b45309; } .tas-ok { background:#dcfce7; color:#15803d; } .tas-bad { background:#fee2e2; color:#b91c1c; }
-.tas-empty { text-align:center; padding:48px 24px; border:2px dashed #c7d2fe; border-radius:20px; background:#f8faff; color:#334155; }
-.tas-empty-icon { font-size:46px; } .tas-empty h3 { margin:8px 0 4px; font-size:20px; } .tas-empty p { color:#64748b; max-width:460px; margin:0 auto; }
-.tas-steps { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:22px; }
-.tas-step { display:flex; gap:6px; align-items:center; background:#fff; border:1px solid #e2e8f0; padding:6px 12px; border-radius:999px; font-size:13px; }
-.tas-step-hitl { border-color:#a5b4fc; background:#eef2ff; }
-.tas-plan { display:flex; flex-direction:column; gap:16px; color:#0f172a; }
-.tas-card { background:#fff; border:1px solid #e2e8f0; border-radius:16px; padding:18px; box-shadow:0 1px 3px rgba(15,23,42,.06); }
-.tas-hero-card { border-radius:18px; padding:20px 22px; background:linear-gradient(135deg,#eef2ff,#e0f2fe); border:1px solid #c7d2fe; }
-.tas-route { display:flex; align-items:center; gap:18px; }
-.tas-city { font-size:26px; font-weight:800; letter-spacing:-.02em; color:#1e1b4b; }
-.tas-plane { flex:1; text-align:center; color:#4f46e5; font-size:22px; border-bottom:2px dashed #a5b4fc; line-height:1; padding-bottom:6px; }
-.tas-facts { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin-top:16px; }
-.tas-facts > div { background:rgba(255,255,255,.75); border-radius:12px; padding:10px 12px; display:flex; flex-direction:column; }
-.tas-sub { font-size:12px; color:#64748b; font-weight:500; }
-.tas-muted { color:#64748b; }
-.tas-agents { display:flex; flex-wrap:wrap; gap:6px; }
-.tas-agent { font-size:12.5px; padding:4px 10px; border-radius:999px; font-weight:600; }
-.tas-agent small { margin-left:6px; font-size:10px; opacity:.7; text-transform:uppercase; letter-spacing:.05em; }
-.tas-grid { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
-.tas-card-head { display:flex; justify-content:space-between; align-items:center; font-weight:700; color:#475569; font-size:13px; text-transform:uppercase; letter-spacing:.04em; margin-bottom:8px; }
-.tas-pill { background:#eef2ff; color:#4338ca; padding:2px 10px; border-radius:999px; font-size:11.5px; font-weight:700; text-transform:none; letter-spacing:0; }
-.tas-big { font-size:19px; font-weight:700; margin-bottom:4px; }
-.tas-times { display:flex; align-items:center; gap:10px; margin:12px 0; }
-.tas-times > div:not(.tas-line) { display:flex; flex-direction:column; } .tas-times b { font-size:20px; }
-.tas-line { flex:1; text-align:center; font-size:12px; color:#64748b; border-bottom:2px solid #e2e8f0; padding-bottom:4px; }
-.tas-price { font-size:22px; font-weight:800; color:#4338ca; margin-top:10px; }
+.tas-neutral { background:#E3E6E0; color:#3E443F; } .tas-info { background:#EEF3FA; color:#1F4E8C; }
+.tas-warn { background:#FFF4C2; color:#6B5300; } .tas-ok { background:#E3F1E8; color:#215C39; }
+.tas-bad { background:#FAEFF0; color:#7A2832; }
+
+/* Empty state: the agent pipeline drawn as a stopping pattern */
+.tas-empty { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:28px; align-items:start;
+  padding:28px; background:#fff; border:1px solid var(--tt-line); border-radius:8px; color:var(--tt-ink); }
+.tas-empty h3 { margin:0 0 8px; font-family:var(--tt-display); font-stretch:87.5%; font-size:22px; font-weight:800; }
+.tas-empty p { margin:0; color:var(--tt-sub); max-width:40ch; line-height:1.55; }
+.tas-steps { list-style:none; margin:0; padding:0; position:relative; }
+.tas-steps::before { content:""; position:absolute; left:7px; top:10px; bottom:10px; width:3px; background:var(--tt-ink); }
+.tas-step { position:relative; display:flex; gap:8px; align-items:center; padding:5px 0 5px 28px; font-size:14.5px; }
+.tas-step::before { content:""; position:absolute; left:2px; width:13px; height:13px; border-radius:50%;
+  background:#fff; border:3px solid var(--tt-ink); box-sizing:border-box; }
+.tas-step-hitl { font-weight:700; }
+.tas-step-hitl::before { background:var(--tt-yellow); }
+
+/* Plan */
+.tas-plan { display:flex; flex-direction:column; gap:18px; color:var(--tt-ink); }
+.tas-card { background:#fff; border:1px solid var(--tt-line); border-radius:8px; padding:18px; }
+.tas-hero-card { padding:22px; background:#fff; border:1px solid var(--tt-line); border-radius:8px; }
+.tas-route { display:flex; align-items:center; gap:0; }
+.tas-board { flex:0 1 auto; min-width:0; background:var(--tt-yellow); border:3px solid #000;
+  box-shadow:inset 0 0 0 3px var(--tt-yellow), inset 0 0 0 5px #000; padding:14px 20px 11px; }
+.tas-city { display:block; font-family:var(--tt-display); font-stretch:70%; font-weight:900; font-size:clamp(26px,4vw,42px);
+  line-height:1; text-transform:uppercase; letter-spacing:.02em; color:#000; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.tas-track { flex:1 1 60px; position:relative; height:22px; margin:0 -1px; min-width:48px;
+  background:
+    linear-gradient(#5B625C,#5B625C) 0 6px/100% 2px no-repeat,
+    linear-gradient(#5B625C,#5B625C) 0 14px/100% 2px no-repeat,
+    repeating-linear-gradient(90deg,#A9AEA6 0 4px,transparent 4px 12px) 0 3px/100% 16px no-repeat; }
+.tas-track span { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); background:#fff;
+  padding:0 6px; font-size:20px; line-height:1; }
+.tas-facts { display:grid; grid-template-columns:repeat(4,1fr); margin-top:20px; }
+.tas-facts > div { display:flex; flex-direction:column; gap:2px; padding:0 14px; border-left:1px solid var(--tt-line); }
+.tas-facts > div:first-child { padding-left:0; border-left:0; }
+.tas-facts b { font-family:var(--tt-display); font-stretch:87.5%; font-size:19px; font-weight:750; font-variant-numeric:tabular-nums; }
+.tas-sub { font-size:13px; color:var(--tt-sub); font-weight:500; }
+.tas-muted { color:var(--tt-sub); font-weight:500; }
+.tas-agents { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:13.5px; }
+.tas-agent { display:inline-flex; align-items:center; gap:4px; padding:0; background:none !important; font-weight:600; }
+.tas-agent::after { content:""; width:7px; height:7px; border-radius:50%; background:currentColor; margin-left:2px; }
+.tas-agent small { margin-left:4px; font-size:11.5px; font-weight:500; color:var(--tt-sub); }
+.tas-agent small::before { content:"("; } .tas-agent small::after { content:")"; }
+.tas-grid { display:grid; grid-template-columns:1fr 1fr; gap:18px; align-items:start; }
+.tas-left .placeholder { padding:0 18px; }
+.tas-card-head { display:flex; justify-content:space-between; align-items:center; font-weight:600; color:var(--tt-sub);
+  font-size:14px; margin-bottom:6px; }
+.tas-pill { background:#EEF3FA; color:var(--tt-blue); padding:2px 8px; border-radius:4px; font-size:12.5px; font-weight:600; }
+.tas-big { font-family:var(--tt-display); font-stretch:87.5%; font-size:21px; font-weight:800; line-height:1.2; margin-bottom:2px; }
+.tas-big .tas-muted { font-family:inherit; font-weight:600; }
+.tas-times { display:flex; align-items:center; gap:12px; margin:14px 0 10px; }
+.tas-times > div:not(.tas-line) { display:flex; flex-direction:column; }
+.tas-times b { font-family:var(--tt-display); font-stretch:87.5%; font-size:24px; font-weight:800; font-variant-numeric:tabular-nums; }
+.tas-line { flex:1; text-align:center; font-size:13px; color:var(--tt-sub); border-bottom:2px solid var(--tt-ink); padding-bottom:4px; position:relative; }
+.tas-line::before, .tas-line::after { content:""; position:absolute; bottom:-6px; width:10px; height:10px; border-radius:50%;
+  background:#fff; border:2px solid var(--tt-ink); box-sizing:border-box; }
+.tas-line::before { left:0; } .tas-line::after { right:0; }
+.tas-price { font-family:var(--tt-display); font-stretch:87.5%; font-size:26px; font-weight:850; color:var(--tt-ink);
+  margin-top:12px; font-variant-numeric:tabular-nums; }
+.tas-price .tas-sub { font-family:'Hind', sans-serif; font-weight:500; font-stretch:100%; }
 .tas-hidden { display:none !important; }
-.tas-pick { border:1px solid #a5b4fc; background:#fff; color:#4338ca; font-weight:700; font-size:12px; padding:3px 12px;
-  border-radius:999px; cursor:pointer; margin-left:8px; } .tas-pick:hover { background:#4f46e5; color:#fff; }
-.tas-list li { align-items:center; }
-.tas-chip { display:inline-block; margin-left:8px; padding:1px 8px; border-radius:999px; font-size:11.5px; font-weight:700; }
-.tas-why { margin:10px 0 0; padding-left:18px; font-size:13px; color:#334155; } .tas-why li { margin:2px 0; }
-.tas-compare { width:100%; border-collapse:collapse !important; border:none !important; margin-top:12px; font-size:13px; }
+.tas-pick { border:1px solid var(--tt-blue); background:#fff; color:var(--tt-blue); font-weight:600; font-size:13px;
+  padding:2px 12px; border-radius:4px; cursor:pointer; margin-left:8px; font-family:inherit; }
+.tas-pick:hover { background:var(--tt-blue); color:#fff; }
+.tas-chip { display:inline-block; margin-left:8px; padding:1px 7px; border-radius:4px; font-size:12px; font-weight:600; }
+.tas-why { margin:10px 0 0; padding-left:18px; font-size:14px; color:#3E443F; } .tas-why li { margin:2px 0; }
+.tas-compare { width:100%; border-collapse:collapse !important; border:none !important; margin-top:14px; font-size:14px; }
 .tas-compare th, .tas-compare td { border:none !important; white-space:nowrap; background:transparent; }
-.tas-compare th { text-align:left; font-weight:600; color:#64748b; font-size:11.5px; padding:4px 6px; border-bottom:1px solid #e2e8f0 !important; }
-.tas-compare td { padding:6px; border-bottom:1px solid #f1f5f9 !important; }
-.tas-compare td small { display:block; font-size:10.5px; color:#059669; font-weight:600; } .tas-compare tr.tas-picked td { background:#eef2ff; }
-.tas-compare td:last-child { color:#4338ca; font-weight:700; font-size:12px; }
-.tas-stars { color:#f59e0b; letter-spacing:1px; }
-.tas-card details { margin-top:12px; font-size:13.5px; } .tas-card summary { cursor:pointer; color:#4f46e5; font-weight:600; }
+.tas-compare th { text-align:left; font-weight:500; color:var(--tt-sub); font-size:12.5px; padding:4px 6px; border-bottom:2px solid var(--tt-ink) !important; }
+.tas-compare td { padding:7px 6px; border-bottom:1px solid #E6E8E3 !important; font-variant-numeric:tabular-nums; }
+.tas-compare td small { display:block; font-size:11.5px; color:var(--tt-green); font-weight:600; }
+.tas-compare tr.tas-picked td { background:#FFF8D6; }
+.tas-compare td:last-child { color:var(--tt-blue); font-weight:600; font-size:13px; }
+.tas-stars { color:#B88A00; letter-spacing:1px; }
+.tas-card details { margin-top:12px; font-size:14px; }
+.tas-card summary { cursor:pointer; color:var(--tt-blue); font-weight:600; }
 .tas-list { list-style:none; padding:0; margin:8px 0 0; }
-.tas-list li { display:flex; justify-content:space-between; gap:10px; padding:7px 0; border-top:1px solid #f1f5f9; font-size:13.5px; }
-.tas-section h4 { margin:4px 0 10px; font-size:16px; font-weight:700; }
-.tas-days { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:12px; }
-.tas-day { background:#fff; border:1px solid #e2e8f0; border-left:4px solid #6366f1; border-radius:14px; padding:14px; }
-.tas-day-head { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px; }
-.tas-day-num { font-weight:800; color:#4338ca; } .tas-day-head .tas-pill { margin-left:auto; }
-.tas-day ul { margin:0; padding-left:18px; font-size:13.5px; } .tas-day li { margin:4px 0; }
-.tas-alerts { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:10px; }
-.tas-alert { display:flex; gap:10px; padding:12px; border-radius:12px; color:#0f172a; }
-.tas-alert.tas-info { background:#f0f9ff; border:1px solid #bae6fd; } .tas-alert.tas-warn { background:#fffbeb; border:1px solid #fde68a; }
-.tas-alert-icon { font-size:20px; } .tas-alert p { margin:2px 0 0; font-size:13px; color:#334155; }
-.tas-total { display:flex; justify-content:space-between; align-items:baseline; } .tas-total b { font-size:26px; font-weight:800; }
-.tas-bar { display:flex; height:12px; border-radius:999px; overflow:hidden; margin:12px 0; background:#f1f5f9; }
-.tas-legend { list-style:none; padding:0; margin:0; display:grid; grid-template-columns:1fr 1fr; gap:4px 20px; font-size:13.5px; }
-.tas-legend li { display:flex; justify-content:space-between; } .tas-legend i { display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:8px; }
-.tas-verdict { margin-top:14px; padding:10px 14px; border-radius:12px; font-weight:700; }
-.tas-tips { margin-top:12px; font-size:13.5px; } .tas-tips ul { margin:6px 0 0; padding-left:18px; }
+.tas-list li { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:7px 0;
+  border-top:1px solid #E6E8E3; font-size:14px; font-variant-numeric:tabular-nums; }
+.tas-section h4 { margin:4px 0 12px; font-family:var(--tt-display); font-stretch:87.5%; font-size:20px; font-weight:800; }
+
+/* Itinerary: each day is a stop on the line */
+.tas-days { list-style:none; margin:0; padding:0 0 0 6px; background:#fff; border:1px solid var(--tt-line); border-radius:8px;
+  padding:18px 18px 4px 18px; }
+.tas-day { position:relative; padding:0 0 16px 28px; border-left:3px solid var(--tt-ink); margin-left:6px; }
+.tas-day:last-child { border-left-color:transparent; }
+.tas-day::before { content:""; position:absolute; left:-9px; top:2px; width:15px; height:15px; border-radius:50%;
+  background:#fff; border:3px solid var(--tt-ink); box-sizing:border-box; }
+.tas-day-head { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin-bottom:4px; }
+.tas-day-num { font-family:var(--tt-display); font-stretch:87.5%; font-size:18px; font-weight:800; }
+.tas-day-head .tas-pill { margin-left:auto; }
+.tas-day ul { margin:0; padding-left:18px; font-size:14.5px; line-height:1.5; max-width:70ch; } .tas-day li { margin:3px 0; }
+
+.tas-alerts { display:grid; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); gap:10px; }
+.tas-alert { display:flex; gap:10px; padding:12px 14px; border-radius:6px; color:var(--tt-ink); background:#fff;
+  border:1px solid var(--tt-line); }
+.tas-alert.tas-warn { border-left:5px solid var(--tt-yellow); }
+.tas-alert-icon { font-size:20px; } .tas-alert p { margin:2px 0 0; font-size:14px; color:#3E443F; line-height:1.45; }
+
+.tas-total { display:flex; justify-content:space-between; align-items:baseline; }
+.tas-total b { font-family:var(--tt-display); font-stretch:87.5%; font-size:32px; font-weight:850; font-variant-numeric:tabular-nums; }
+.tas-bar { display:flex; height:14px; overflow:hidden; margin:12px 0 14px; background:#E6E8E3; gap:2px; }
+.tas-legend { list-style:none; padding:0; margin:0; display:grid; grid-template-columns:1fr 1fr; gap:6px 24px; font-size:14px; }
+.tas-legend li { display:flex; justify-content:space-between; font-variant-numeric:tabular-nums; }
+.tas-legend i { display:inline-block; width:10px; height:10px; margin-right:8px; }
+.tas-verdict { margin-top:14px; padding:10px 14px; border-radius:4px; font-weight:600; }
+.tas-tips { margin-top:12px; font-size:14px; } .tas-tips ul { margin:6px 0 0; padding-left:18px; }
 .tas-note p { margin:4px 0 0; }
-.tas-summary summary { cursor:pointer; font-weight:600; color:#4f46e5; } .tas-summary pre { white-space:pre-wrap; font-size:13px; margin:10px 0 0; background:#f8fafc; padding:12px; border-radius:10px; }
-.tas-confirm { text-align:center; padding:28px; } .tas-confirm h3 { margin:4px 0; font-size:24px; }
-.tas-confirm-icon { font-size:44px; } .tas-confirm .tas-list { max-width:360px; margin:14px auto; text-align:left; }
-.tas-ref { font-family:ui-monospace,monospace; font-size:24px; font-weight:800; letter-spacing:.08em; color:#4338ca; }
-.tas-approval { border:2px solid #a5b4fc; border-radius:16px; padding:14px 16px; background:#eef2ff; gap:10px; }
+.tas-summary summary { cursor:pointer; font-weight:600; color:var(--tt-blue); }
+.tas-summary pre { white-space:pre-wrap; font-size:13px; margin:10px 0 0; background:#F5F6F3; padding:12px; border-radius:4px; }
+
+/* Booking confirmation: the reference is shown on a nameboard */
+.tas-confirm { text-align:center; padding:30px; } .tas-confirm h3 { margin:4px 0 14px; font-family:var(--tt-display);
+  font-stretch:87.5%; font-size:28px; font-weight:850; }
+.tas-confirm-icon { font-size:40px; } .tas-confirm .tas-list { max-width:380px; margin:16px auto; text-align:left; }
+.tas-ref { display:inline-block; font-family:var(--tt-display); font-stretch:75%; font-size:30px; font-weight:900;
+  letter-spacing:.08em; color:#000; background:var(--tt-yellow); border:3px solid #000; padding:8px 18px 6px;
+  box-shadow:inset 0 0 0 3px var(--tt-yellow), inset 0 0 0 5px #000; margin-top:4px; }
+
+/* Approval: white panel with the platform-edge yellow line */
+.tas-approval { border:1px solid var(--tt-line); border-left:8px solid var(--tt-yellow); border-radius:6px;
+  padding:14px 16px; background:#fff; gap:12px; }
 .tas-approval .html-container { padding:0 !important; } .tas-approval-text { background:transparent; }
-.tas-approval-text p { margin:4px 0 0; color:#475569; font-size:13.5px; }
-.tas-footer { text-align:center; color:#94a3b8; font-size:12.5px; margin-top:8px; }
-@media (max-width: 760px) { .tas-grid, .tas-legend { grid-template-columns:1fr; } .tas-facts { grid-template-columns:1fr 1fr; } }
+.tas-approval-text b { font-family:var(--tt-display); font-stretch:87.5%; font-size:19px; font-weight:800; }
+.tas-approval-text p { margin:4px 0 0; color:var(--tt-sub); font-size:14.5px; max-width:65ch; }
+.tas-footer { text-align:center; color:var(--tt-sub); font-size:13px; margin-top:10px; }
+.tas-footer a { color:var(--tt-blue); }
+
+@media (max-width: 760px) {
+  .tas-grid, .tas-legend { grid-template-columns:1fr; }
+  .tas-facts { grid-template-columns:1fr 1fr; row-gap:14px; }
+  .tas-facts > div:nth-child(3) { padding-left:0; border-left:0; }
+  .tas-empty { grid-template-columns:1fr; }
+  .tas-brand span { font-size:24px; }
+  .tas-board { padding:10px 12px 8px; }
+  .tas-compare { display:block; overflow-x:auto; }
+}
+@media (prefers-reduced-motion: reduce) { .gradio-container * { transition:none !important; animation:none !important; } }
 """
 
 # The dashboard is designed for a light background; keep it readable when the
