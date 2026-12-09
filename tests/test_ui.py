@@ -89,3 +89,10 @@ def test_pick_button_value_is_sanitised():
 
     html = _pick_button({"service_no": '6E-1"><script>x</script>'})
     assert 'data-pick="6E-1scriptxscript"' in html and "<script>" not in html
+
+
+def test_chat_text_reads_gradio_message_parts():
+    from travel_agents.ui import _text
+    assert _text({"role": "user", "content": "hi "}) == "hi"
+    assert _text({"role": "assistant", "content": [{"type": "text", "text": "Working"}]}) == "Working"
+    assert _text({"role": "assistant", "content": None}) == ""

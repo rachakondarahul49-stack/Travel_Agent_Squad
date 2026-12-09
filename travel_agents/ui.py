@@ -74,7 +74,10 @@ def _data(results: dict, name: str) -> Any:
 
 def render_status(status: str) -> str:
     label, tone = STATUS_BADGES.get(status, (status.replace("_", " ").title(), "neutral"))
-    return f'<div class="tas-status tas-{tone}"><span class="tas-dot"></span>{_e(label)}</div>'
+    if status == "PLANNING":  # a small train running along a track while the agents work
+        return (f'<div class="tas-status tas-{tone}" role="status"><span class="tas-run" aria-hidden="true">'
+                f'<i></i></span>{_e(label)}</div>')
+    return f'<div class="tas-status tas-{tone}" role="status"><span class="tas-dot"></span>{_e(label)}</div>'
 
 
 def render_empty() -> str:
@@ -387,6 +390,16 @@ def render_booking(out: dict) -> str:
 # --------------------------------------------------------------------------
 # Gradio wiring
 # --------------------------------------------------------------------------
+def _text(message: dict) -> str:
+    """Plain text of a chat message; Gradio may hand content back as a list of parts."""
+    content = message.get("content") if isinstance(message, dict) else None
+    if isinstance(content, list):
+        content = "".join(p.get("text", "") if isinstance(p, dict) else str(p) for p in content)
+    elif isinstance(content, dict):
+        content = content.get("text", "")
+    return str(content or "").strip()
+
+
 def _new_thread(prefix: str) -> str:
     return f"{prefix}-{uuid.uuid4().hex[:8]}"
 
@@ -412,12 +425,22 @@ def build_demo(agent_app) -> gr.Blocks:
         out = plan(agent_app, thread, req)
         return thread, render_plan(out, req.model_dump(mode="json")), render_status(out["status"]), _approval_visible(out["status"])
 
+    def on_echo(message, history):
+        """Show the user's message straight away, with a placeholder reply, before the agents run."""
+        message = (message or "").strip()
+        if not message:
+            return "", history, ""
+        return "", (history or []) + [{"role": "user", "content": message},
+                                      {"role": "assistant", "content": WORKING}], message
+
     def on_chat(message, history, thread, dashboard):
         message = (message or "").strip()
         if not message:
-            return "", history, thread, dashboard, gr.update(), gr.update()
+            return history, thread, dashboard, gr.update(), gr.update()
         thread = thread if thread and thread.startswith("chat-") else _new_thread("chat")
-        history = (history or []) + [{"role": "user", "content": message}]
+        history = [m for m in (history or []) if _text(m) != WORKING]
+        if not history or _text(history[-1]) != message:
+            history.append({"role": "user", "content": message})
         out = chat(agent_app, thread, message)
         status = out["status"]
         if status == "NEEDS_INFO":
@@ -430,7 +453,7 @@ def build_demo(agent_app) -> gr.Blocks:
             req = _request_from_state(agent_app, thread)
             history.append({"role": "assistant", "content": chat_reply(out, req)})
             panel = render_plan(out, req)
-        return "", history, thread, panel, render_status(status), _approval_visible(status)
+        return history, thread, panel, render_status(status), _approval_visible(status)
 
     def on_pick(thread, service_no, history):
         try:
@@ -461,6 +484,7 @@ def build_demo(agent_app) -> gr.Blocks:
 
     with gr.Blocks(title="Travel Tutor · AI trip planner") as demo:
         thread = gr.State("")
+        pending = gr.State("")
         account = gr.HTML("", elem_classes="tas-account")
         gr.HTML("""
 <header class="tas-header">
@@ -474,6 +498,7 @@ def build_demo(agent_app) -> gr.Blocks:
                     with gr.Tab("💬 Chat"):
                         chatbot = gr.Chatbot(
                             height=420, show_label=False, layout="bubble", feedback_options=None, group_consecutive_messages=False,
+                            buttons=[], elem_classes="tas-chat",
                             placeholder="**Where to next?**<br>Tell me where you're going, when, for how long, "
                                         "how many people and your budget. I'll ask if anything is missing.",
                         )
@@ -509,7 +534,7 @@ def build_demo(agent_app) -> gr.Blocks:
                         approve_btn = gr.Button("Approve & book", variant="primary")
                         reject_btn = gr.Button("Reject", variant="stop")
 
-                dashboard = gr.HTML(render_empty())
+                dashboard = gr.HTML(render_empty(), elem_classes="tas-dashboard")
                 # Hidden bridge for the Pick buttons inside the dashboard HTML.
                 pick_input = gr.Textbox(elem_id="tas-pick-input", elem_classes="tas-hidden", show_label=False,
                                         container=False)
@@ -518,15 +543,22 @@ def build_demo(agent_app) -> gr.Blocks:
         gr.HTML('<div class="tas-footer">Flights, trains, buses and hotels use simulated data · Weather from Open-Meteo · '
                 'REST API at <a href="/docs" target="_blank">/docs</a></div>')
 
-        loading = dict(fn=lambda: render_status("PLANNING"), outputs=status)
+        # Every action: dim the trip panel and show "Agents working" at once (BUSY_ON), run the agents
+        # without Gradio's grey "processing" overlay, then undim (BUSY_OFF). `.then` runs even after an error.
+        quiet = dict(show_progress="hidden")
+        loading = dict(fn=lambda: render_status("PLANNING"), outputs=status, js=BUSY_ON, **quiet)
         plan_btn.click(**loading).then(
-            on_plan, [thread, origin, dest, start, end, travelers, budget, prefs], [thread, dashboard, status, approval])
+            on_plan, [thread, origin, dest, start, end, travelers, budget, prefs], [thread, dashboard, status, approval],
+            **quiet).then(None, js=BUSY_OFF_SCROLL)
         for trigger in (box.submit, send.click):
-            trigger(**loading).then(on_chat, [box, chatbot, thread, dashboard],
-                                    [box, chatbot, thread, dashboard, status, approval])
-        pick_btn.click(**loading).then(on_pick, [thread, pick_input, chatbot], [dashboard, status, approval, chatbot])
-        approve_btn.click(lambda t, h: on_decide(t, True, h), [thread, chatbot], [thread, dashboard, status, approval, chatbot])
-        reject_btn.click(lambda t, h: on_decide(t, False, h), [thread, chatbot], [thread, dashboard, status, approval, chatbot])
+            trigger(on_echo, [box, chatbot], [box, chatbot, pending], queue=False, **quiet).then(**loading).then(
+                on_chat, [pending, chatbot, thread, dashboard], [chatbot, thread, dashboard, status, approval],
+                **quiet).then(None, js=BUSY_OFF)
+        pick_btn.click(**loading).then(on_pick, [thread, pick_input, chatbot], [dashboard, status, approval, chatbot],
+                                       **quiet).then(None, js=BUSY_OFF)
+        for btn, ok in ((approve_btn, True), (reject_btn, False)):
+            btn.click(**loading).then(lambda t, h, ok=ok: on_decide(t, ok, h), [thread, chatbot],
+                                      [thread, dashboard, status, approval, chatbot], **quiet).then(None, js=BUSY_OFF)
         reset.click(on_reset, None, [thread, chatbot, dashboard, status, approval])
         demo.load(render_account, None, account)
     return demo
@@ -640,7 +672,7 @@ footer { opacity:.7; }
     repeating-linear-gradient(90deg,#A9AEA6 0 4px,transparent 4px 12px) 0 3px/100% 16px no-repeat; }
 .tas-track span { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); background:#fff;
   padding:0 6px; font-size:20px; line-height:1; }
-.tas-facts { display:grid; grid-template-columns:repeat(4,1fr); margin-top:20px; }
+.tas-facts { display:grid; grid-template-columns:1.6fr 1fr 1fr 1.3fr; margin-top:20px; }
 .tas-facts > div { display:flex; flex-direction:column; gap:2px; padding:0 14px; border-left:1px solid var(--tt-line); }
 .tas-facts > div:first-child { padding-left:0; border-left:0; }
 .tas-facts b { font-family:var(--tt-display); font-stretch:87.5%; font-size:19px; font-weight:750; font-variant-numeric:tabular-nums; }
@@ -648,7 +680,7 @@ footer { opacity:.7; }
 .tas-muted { color:var(--tt-sub); font-weight:500; }
 .tas-agents { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:13.5px; }
 .tas-agent { display:inline-flex; align-items:center; gap:4px; padding:0; background:none !important; font-weight:600; }
-.tas-agent::after { content:""; width:7px; height:7px; border-radius:50%; background:currentColor; margin-left:2px; }
+.tas-agent::before { content:""; order:-1; width:7px; height:7px; border-radius:50%; background:currentColor; margin-right:3px; }
 .tas-agent small { margin-left:4px; font-size:11.5px; font-weight:500; color:var(--tt-sub); }
 .tas-agent small::before { content:"("; } .tas-agent small::after { content:")"; }
 .tas-grid { display:grid; grid-template-columns:1fr 1fr; gap:18px; align-items:start; }
@@ -745,9 +777,56 @@ footer { opacity:.7; }
   .tas-board { padding:10px 12px 8px; }
   .tas-compare { display:block; overflow-x:auto; }
 }
-@media (prefers-reduced-motion: reduce) { .gradio-container * { transition:none !important; animation:none !important; } }
+
+/* ---- Smoothness ---- */
+.tas-right .html-container, .tas-left .html-container, .html-container:has(.tas-header), .html-container:has(.tas-account-bar) { padding:0 !important; }
+.tas-dashboard { transition:opacity .25s ease, filter .25s ease; }
+body.tas-busy .tas-dashboard { opacity:.45; filter:saturate(.4); pointer-events:none; }
+body.tas-busy .tas-approval { opacity:.6; pointer-events:none; }
+.tas-status { transition:background-color .2s ease, color .2s ease; }
+/* "Agents working": a small train running along a track inside the status badge */
+.tas-run { position:relative; width:30px; height:8px; overflow:hidden;
+  background:linear-gradient(currentColor,currentColor) 0 50%/100% 2px no-repeat; opacity:.9; }
+.tas-run i { position:absolute; top:0; left:-12px; width:12px; height:8px; border-radius:2px; background:currentColor;
+  animation:tas-run 1.1s cubic-bezier(.45,0,.55,1) infinite; }
+@keyframes tas-run { from { left:-12px; } to { left:30px; } }
+
+/* One moment when a plan arrives: the boards settle in, the track is laid, the train crosses it */
+.tas-board { animation:tas-board .45s cubic-bezier(.2,.7,.2,1) both; }
+.tas-board:last-child { animation-delay:.5s; }
+.tas-track { transform-origin:left center; animation:tas-lay .5s .12s cubic-bezier(.4,0,.2,1) both; }
+.tas-track span { animation:tas-cross .65s .2s cubic-bezier(.3,0,.2,1) both; }
+@keyframes tas-board { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+@keyframes tas-lay { from { transform:scaleX(0); } to { transform:scaleX(1); } }
+@keyframes tas-cross { from { left:0; opacity:0; } 20% { opacity:1; } to { left:50%; } }
+
+/* Chat */
+.tas-chat .placeholder { padding:0 20px; color:var(--tt-sub); }
+.tas-chat .message-row .message, .tas-chat .bubble { border-radius:10px !important; }
+.tas-chat .user-row .message, .tas-chat .message.user { background:var(--tt-blue) !important; color:#fff !important;
+  border-color:var(--tt-blue) !important; }
+.tas-chat .user-row .message *, .tas-chat .message.user * { color:#fff !important; }
+.tas-chat .bot-row .message, .tas-chat .message.bot { background:#F5F6F3 !important; border-color:#E6E8E3 !important; }
+.tas-chat .message-row { animation:tas-msg .2s ease-out both; }
+@keyframes tas-msg { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:none; } }
+.tas-left button.secondary.sm { border:none !important; background:transparent !important; color:var(--tt-sub) !important;
+  text-decoration:underline; text-underline-offset:3px; box-shadow:none !important; }
+.tas-left button.secondary.sm:hover { color:var(--tt-ink) !important; }
+button { transition:background-color .15s ease, border-color .15s ease, color .15s ease; }
+.tas-card details[open] > :not(summary) { animation:tas-msg .2s ease-out both; }
+@media (prefers-reduced-motion: reduce) { .gradio-container *, .gradio-container *::before { transition:none !important; animation:none !important; } }
 """
 
 # The dashboard is designed for a light background; keep it readable when the
 # browser prefers dark mode.
+WORKING = "Working on your trip…"
+
+BUSY_ON = "(...a) => { document.body.classList.add('tas-busy'); return a; }"
+BUSY_OFF = "(...a) => { document.body.classList.remove('tas-busy'); return a; }"
+# After planning from the form on a phone, the trip sits below the form: bring it into view.
+BUSY_OFF_SCROLL = ("(...a) => { document.body.classList.remove('tas-busy'); if (window.innerWidth < 900) {"
+                   " const r = document.querySelector('.tas-right'); if (r) r.scrollIntoView({behavior: "
+                   "matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'}); }"
+                   " return a; }")
+
 FORCE_LIGHT = "() => { document.body.classList.remove('dark'); }"
