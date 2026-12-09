@@ -1,0 +1,28 @@
+name: deploy to Hugging Face Space
+# Copies main to the Space after every merge. Needs (GitHub repo > Settings > Secrets and variables > Actions):
+#   secret   HF_TOKEN  = a Hugging Face access token with "Write" permission
+#   variable HF_SPACE  = <hf-username>/<space-name>, e.g. rahul/travel-tutor
+# Without them the job is skipped. See docs/DEPLOY.md.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+jobs:
+  deploy:
+    if: ${{ vars.HF_SPACE != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Push a snapshot of main to the Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE: ${{ vars.HF_SPACE }}
+        run: |
+          if [ -z "$HF_TOKEN" ]; then echo "::error::Add the HF_TOKEN secret (see docs/DEPLOY.md)"; exit 1; fi
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          # One fresh commit without the PNG screenshots: Spaces refuse plain binary files.
+          git checkout --orphan space-deploy
+          git rm -r --cached --quiet docs/screenshots
+          git commit --quiet -m "Deploy ${GITHUB_SHA::7} from GitHub"
+          git push --force "https://${HF_SPACE%%/*}:${HF_TOKEN}@huggingface.co/spaces/${HF_SPACE}" space-deploy:main

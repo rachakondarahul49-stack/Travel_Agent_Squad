@@ -6,10 +6,28 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 
 @pytest.fixture(scope="module")
-def client():
+def anon(tmp_path_factory):
+    """A browser that is not signed in. Users go to a throwaway SQLite file."""
+    import app
+    from travel_agents.auth import UserStore
+
+    app.auth.store = UserStore(None, str(tmp_path_factory.mktemp("users") / "users.sqlite3"))
+    return TestClient(app.app)
+
+
+def _signed_in(username: str) -> TestClient:
     import app
 
-    return TestClient(app.app)
+    c = TestClient(app.app)
+    r = c.post("/signup", data={"username": username, "password": "goa-trip-2027", "confirm": "goa-trip-2027"},
+               follow_redirects=False)
+    assert r.status_code == 303 and "tt_session=" in r.headers["set-cookie"]
+    return c
+
+
+@pytest.fixture(scope="module")
+def client(anon):
+    return _signed_in("tester")
 
 
 def test_plan_and_approve(client):
@@ -42,3 +60,48 @@ def test_pick_endpoint(client):
     assert r.status_code == 200 and r.json()["results"]["budget"]["data"]["transport_mode"] == "bus"
     assert client.post("/pick", json={"thread_id": "api-4", "service_no": "NOPE"}).status_code == 400
     assert client.post("/approve", json={"thread_id": "api-4", "approved": True}).json()["booking"]["mode"] == "bus"
+
+
+def test_login_required(anon):
+    assert anon.get("/", headers={"accept": "text/html"}, follow_redirects=False).headers["location"] == "/login"
+    assert anon.get("/docs", headers={"accept": "text/html"}, follow_redirects=False).status_code == 303
+    assert anon.post("/chat", json={"thread_id": "x", "message": "hi"}).status_code == 401
+    assert anon.get("/config").status_code == 401
+    assert anon.get("/login").status_code == 200 and "Sign in" in anon.get("/login").text
+    assert anon.get("/healthz").text == "ok"
+
+
+def test_signup_signin_signout(anon):
+    import app
+
+    c = TestClient(app.app)
+    assert c.post("/signup", data={"username": "Asha", "password": "short", "confirm": "short"}).status_code == 400
+    assert c.post("/signup", data={"username": "asha", "password": "longenough1", "confirm": "different1"}).status_code == 400
+    _signed_in("asha")
+    taken = c.post("/signup", data={"username": "ASHA", "password": "longenough1", "confirm": "longenough1"})
+    assert taken.status_code == 400 and "taken" in taken.text
+    assert c.post("/login", data={"username": "asha", "password": "wrong-password"}).status_code == 401
+    ok = c.post("/login", data={"username": "Asha ", "password": "goa-trip-2027"}, follow_redirects=False)
+    assert ok.status_code == 303
+    assert c.get("/", headers={"accept": "text/html"}, follow_redirects=False).status_code == 200
+    c.get("/logout")
+    assert c.post("/chat", json={"thread_id": "x", "message": "hi"}).status_code == 401
+
+
+def test_forged_cookie_rejected(anon):
+    import base64
+
+    import app
+
+    c = TestClient(app.app)
+    fake = base64.urlsafe_b64encode(b"tester|9999999999|deadbeef").decode()
+    c.cookies.set("tt_session", fake)
+    assert c.post("/chat", json={"thread_id": "x", "message": "hi"}).status_code == 401
+
+
+def test_users_cannot_touch_each_others_trips(client):
+    trip = {"origin": "Hyderabad", "destination": "Goa", "start_date": "2027-01-10", "end_date": "2027-01-12", "travelers": 2}
+    assert client.post("/plan", json={"thread_id": "shared", "trip": trip}).json()["thread_id"] == "shared"
+    other = _signed_in("intruder")
+    assert other.post("/approve", json={"thread_id": "shared", "approved": True}).status_code == 400
+    assert client.post("/approve", json={"thread_id": "shared", "approved": True}).json()["status"] == "BOOKED"
