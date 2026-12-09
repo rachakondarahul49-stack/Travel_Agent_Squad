@@ -16,6 +16,7 @@ pytest -q tests/test_graph.py        # one file
 pytest -q tests/test_agents.py -k flights   # tests matching a name
 python -m travel_agents.cli --origin Hyderabad --destination Goa --start 2027-01-10 --days 3   # one trip in the terminal
 python app.py                        # Gradio UI at http://localhost:7860, FastAPI docs at /docs
+python -m evals --offline            # eval suite (labelled data in evals/data); add a key for Gemini + LLM judge
 python seed_rag.py                   # once, only with GEMINI_API_KEY + DATABASE_URL: loads pgvector table
 ```
 

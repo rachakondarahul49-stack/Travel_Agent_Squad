@@ -1,0 +1,3445 @@
+{
+ "mode": "offline",
+ "generated_at": "2026-12-09T08:51:15+00:00",
+ "model": null,
+ "python": "3.13.18",
+ "label_today": "2026-12-09",
+ "price_per_m_tokens_usd": {
+  "input": 0.3,
+  "output": 2.5
+ },
+ "dataset_sizes": {
+  "parser": 28,
+  "preferences": 25,
+  "retrieval": 30,
+  "trips": 17
+ },
+ "parser_rules": {
+  "n": 28,
+  "exact_match": 64.3,
+  "outcome_accuracy": 82.1,
+  "plannable_parsed": 84.2,
+  "incomplete_or_invalid_caught": 77.8,
+  "right_follow_up_question": 66.7,
+  "field_accuracy": 89.9,
+  "per_field": {
+   "origin": {
+    "accuracy": 89.5,
+    "n": 19
+   },
+   "destination": {
+    "accuracy": 100.0,
+    "n": 19
+   },
+   "start_date": {
+    "accuracy": 84.2,
+    "n": 19
+   },
+   "end_date": {
+    "accuracy": 73.3,
+    "n": 15
+   },
+   "travelers": {
+    "accuracy": 88.9,
+    "n": 18
+   },
+   "budget_inr": {
+    "accuracy": 100.0,
+    "n": 19
+   }
+  },
+  "failures": [
+   {
+    "id": "p11",
+    "tags": [
+     "unsupported_city"
+    ],
+    "message": "Hyderabad to Shimla on 10 Jan",
+    "expected_outcome": "needs_info",
+    "outcome_ok": true,
+    "missing_gold": [
+     "destination"
+    ],
+    "missing_got": [
+     "origin"
+    ],
+    "missing_ok": false,
+    "exact": false
+   },
+   {
+    "id": "p12",
+    "tags": [
+     "typo"
+    ],
+    "message": "hydrabad to goa 10 jan 3 days",
+    "expected_outcome": "plan",
+    "outcome_ok": false,
+    "fields": {
+     "origin": {
+      "gold": "Hyderabad",
+      "got": null,
+      "ok": false
+     },
+     "destination": {
+      "gold": "Goa",
+      "got": "Goa",
+      "ok": true
+     },
+     "start_date": {
+      "gold": "2027-01-10",
+      "got": "2027-01-03",
+      "ok": false
+     },
+     "end_date": {
+      "gold": "2027-01-12",
+      "got": "2027-01-10",
+      "ok": false
+     },
+     "travelers": {
+      "gold": 1,
+      "got": 1,
+      "ok": true
+     },
+     "budget_inr": {
+      "gold": null,
+      "got": null,
+      "ok": true
+     }
+    },
+    "exact": false
+   },
+   {
+    "id": "p13",
+    "tags": [
+     "hinglish"
+    ],
+    "message": "mujhe Delhi se Jaipur jana hai 12 feb ko, 2 log, 3 din",
+    "expected_outcome": "plan",
+    "outcome_ok": true,
+    "fields": {
+     "origin": {
+      "gold": "Delhi",
+      "got": "Delhi",
+      "ok": true
+     },
+     "destination": {
+      "gold": "Jaipur",
+      "got": "Jaipur",
+      "ok": true
+     },
+     "start_date": {
+      "gold": "2027-02-12",
+      "got": "2027-02-12",
+      "ok": true
+     },
+     "end_date": {
+      "gold": "2027-02-14",
+      "got": "2027-02-14",
+      "ok": true
+     },
+     "travelers": {
+      "gold": 2,
+      "got": 1,
+      "ok": false
+     },
+     "budget_inr": {
+      "gold": null,
+      "got": null,
+      "ok": true
+     }
+    },
+    "exact": false
+   },
+   {
+    "id": "p17",
+    "tags": [
+     "implicit_travelers",
+     "lakh"
+    ],
+    "message": "Delhi to Udaipur 3rd March 2027 for 5 days for a family of 4 with kids, budget 2 lakh",
+    "expected_outcome": "plan",
+    "outcome_ok": true,
+    "fields": {
+     "origin": {
+      "gold": "Delhi",
+      "got": "Delhi",
+      "ok": true
+     },
+     "destination": {
+      "gold": "Udaipur",
+      "got": "Udaipur",
+      "ok": true
+     },
+     "start_date": {
+      "gold": "2027-03-03",
+      "got": "2027-03-03",
+      "ok": true
+     },
+     "end_date": {
+      "gold": "2027-03-07",
+      "got": "2027-03-07",
+      "ok": true
+     },
+     "travelers": {
+      "gold": 4,
+      "got": 1,
+      "ok": false
+     },
+     "budget_inr": {
+      "gold": 200000,
+      "got": 200000,
+      "ok": true
+     }
+    },
+    "exact": false
+   },
+   {
+    "id": "p19",
+    "tags": [
+     "date_range"
+    ],
+    "message": "Jaipur to Delhi from 10 to 12 January",
+    "expected_outcome": "plan",
+    "outcome_ok": true,
+    "fields": {
+     "origin": {
+      "gold": "Jaipur",
+      "got": "Jaipur",
+      "ok": true
+     },
+     "destination": {
+      "gold": "Delhi",
+      "got": "Delhi",
+      "ok": true
+     },
+     "start_date": {
+      "gold": "2027-01-10",
+      "got": "2027-01-12",
+      "ok": false
+     },
+     "end_date": {
+      "gold": "2027-01-12",
+      "got": "2027-01-14",
+      "ok": false
+     },
+     "travelers": {
+      "gold": 1,
+      "got": 1,
+      "ok": true
+     },
+     "budget_inr": {
+      "gold": null,
+      "got": null,
+      "ok": true
+     }
+    },
+    "exact": false
+   },
+   {
+    "id": "p20",
+    "tags": [
+     "invalid",
+     "past_date"
+    ],
+    "message": "Hyderabad to Goa on 1 Dec 2026",
+    "expected_outcome": "needs_info",
+    "outcome_ok": false,
+    "missing_gold": [
+     "start_date"
+    ],
+    "missing_got": [],
+    "missing_ok": false,
+    "exact": false,
+    "planned_as": "Hyderabad -> Goa 2026-12-01..2026-12-03"
+   },
+   {
+    "id": "p21",
+    "tags": [
+     "invalid",
+     "reversed_dates"
+    ],
+    "message": "Goa to Mumbai from 20 Jan to 15 Jan",
+    "expected_outcome": "needs_info",
+    "outcome_ok": false,
+    "missing_gold": [
+     "end_date"
+    ],
+    "missing_got": [],
+    "missing_ok": false,
+    "exact": false,
+    "planned_as": "Goa -> Mumbai 2027-01-15..2027-01-20"
+   },
+   {
+    "id": "p23",
+    "tags": [
+     "numeric_dates",
+     "alias"
+    ],
+    "message": "Bangalore to Chennai 14/01/2027 to 16/01/2027",
+    "expected_outcome": "plan",
+    "outcome_ok": false,
+    "fields": {
+     "origin": {
+      "gold": "Bengaluru",
+      "got": "Bengaluru",
+      "ok": true
+     },
+     "destination": {
+      "gold": "Chennai",
+      "got": "Chennai",
+      "ok": true
+     },
+     "start_date": {
+      "gold": "2027-01-14",
+      "got": null,
+      "ok": false
+     },
+     "end_date": {
+      "gold": "2027-01-16",
+      "got": null,
+      "ok": false
+     },
+     "travelers": {
+      "gold": 1,
+      "got": 1,
+      "ok": true
+     },
+     "budget_inr": {
+      "gold": null,
+      "got": null,
+      "ok": true
+     }
+    },
+    "exact": false
+   },
+   {
+    "id": "p24",
+    "tags": [
+     "date_range",
+     "ambiguous_travelers"
+    ],
+    "message": "Varanasi trip with parents from Hyderabad, Feb 20-23, budget 70000",
+    "expected_outcome": "plan",
+    "outcome_ok": true,
+    "fields": {
+     "origin": {
+      "gold": "Hyderabad",
+      "got": "Hyderabad",
+      "ok": true
+     },
+     "destination": {
+      "gold": "Varanasi",
+      "got": "Varanasi",
+      "ok": true
+     },
+     "start_date": {
+      "gold": "2027-02-20",
+      "got": "2027-02-20",
+      "ok": true
+     },
+     "end_date": {
+      "gold": "2027-02-23",
+      "got": "2027-02-22",
+      "ok": false
+     },
+     "budget_inr": {
+      "gold": 70000,
+      "got": 70000,
+      "ok": true
+     }
+    },
+    "exact": false
+   },
+   {
+    "id": "p26",
+    "tags": [
+     "abbreviation"
+    ],
+    "message": "hyd to goa jan 10",
+    "expected_outcome": "plan",
+    "outcome_ok": false,
+    "fields": {
+     "origin": {
+      "gold": "Hyderabad",
+      "got": null,
+      "ok": false
+     },
+     "destination": {
+      "gold": "Goa",
+      "got": "Goa",
+      "ok": true
+     },
+     "start_date": {
+      "gold": "2027-01-10",
+      "got": "2027-01-10",
+      "ok": true
+     },
+     "travelers": {
+      "gold": 1,
+      "got": 1,
+      "ok": true
+     },
+     "budget_inr": {
+      "gold": null,
+      "got": null,
+      "ok": true
+     }
+    },
+    "exact": false
+   }
+  ]
+ },
+ "preferences_rules": {
+  "n": 25,
+  "exact_match": 72.0,
+  "per_field": {
+   "food": {
+    "accuracy": 96.0
+   },
+   "hotel_class": {
+    "accuracy": 100.0
+   },
+   "pace": {
+    "accuracy": 100.0
+   },
+   "travel_mode": {
+    "accuracy": 100.0
+   },
+   "nonstop_only": {
+    "accuracy": 100.0
+   },
+   "interests": {
+    "accuracy": 76.0,
+    "precision": 83.3,
+    "recall": 96.2,
+    "f1": 89.3
+   },
+   "avoid": {
+    "accuracy": 88.0,
+    "precision": 100.0,
+    "recall": 40.0,
+    "f1": 57.1
+   }
+  },
+  "negation_cases_exact": 50.0,
+  "failures": [
+   {
+    "id": "f04",
+    "tags": [
+     "clear"
+    ],
+    "message": "Jain food please, travelling with elderly parents, temples and spiritual places",
+    "fields": {
+     "food": {
+      "gold": "jain",
+      "got": "jain",
+      "ok": true
+     },
+     "hotel_class": {
+      "gold": "mid",
+      "got": "mid",
+      "ok": true
+     },
+     "pace": {
+      "gold": "relaxed",
+      "got": "relaxed",
+      "ok": true
+     },
+     "travel_mode": {
+      "gold": "any",
+      "got": "any",
+      "ok": true
+     },
+     "nonstop_only": {
+      "gold": false,
+      "got": false,
+      "ok": true
+     },
+     "interests": {
+      "gold": [
+       "temple"
+      ],
+      "got": [
+       "food",
+       "temple"
+      ],
+      "ok": false,
+      "tp": 1,
+      "fp": 1,
+      "fn": 0
+     },
+     "avoid": {
+      "gold": [],
+      "got": [],
+      "ok": true,
+      "tp": 0,
+      "fp": 0,
+      "fn": 0
+     }
+    },
+    "exact": false
+   },
+   {
+    "id": "f10",
+    "tags": [
+     "negation",
+     "paraphrase"
+    ],
+    "message": "I don't like crowded beaches, prefer museums and art",
+    "fields": {
+     "food": {
+      "gold": null,
+      "got": null,
+      "ok": true
+     },
+     "hotel_class": {
+      "gold": "mid",
+      "got": "mid",
+      "ok": true
+     },
+     "pace": {
+      "gold": "moderate",
+      "got": "moderate",
+      "ok": true
+     },
+     "travel_mode": {
+      "gold": "any",
+      "got": "any",
+      "ok": true
+     },
+     "nonstop_only": {
+      "gold": false,
+      "got": false,
+      "ok": true
+     },
+     "interests": {
+      "gold": [
+       "culture"
+      ],
+      "got": [
+       "beach",
+       "culture"
+      ],
+      "ok": false,
+      "tp": 1,
+      "fp": 1,
+      "fn": 0
+     },
+     "avoid": {
+      "gold": [
+       "beach"
+      ],
+      "got": [],
+      "ok": false,
+      "tp": 0,
+      "fp": 0,
+      "fn": 1
+     }
+    },
+    "exact": false
+   },
+   {
+    "id": "f11",
+    "tags": [
+     "negation",
+     "paraphrase"
+    ],
+    "message": "Not a fan of shopping. Want hiking and scenic views",
+    "fields": {
+     "food": {
+      "gold": null,
+      "got": null,
+      "ok": true
+     },
+     "hotel_class": {
+      "gold": "mid",
+      "got": "mid",
+      "ok": true
+     },
+     "pace": {
+      "gold": "moderate",
+      "got": "moderate",
+      "ok": true
+     },
+     "travel_mode": {
+      "gold": "any",
+      "got": "any",
+      "ok": true
+     },
+     "nonstop_only": {
+      "gold": false,
+      "got": false,
+      "ok": true
+     },
+     "interests": {
+      "gold": [
+       "trek",
+       "views"
+      ],
+      "got": [
+       "shopping",
+       "trek",
+       "views"
+      ],
+      "ok": false,
+      "tp": 2,
+      "fp": 1,
+      "fn": 0
+     },
+     "avoid": {
+      "gold": [
+       "shopping"
+      ],
+      "got": [],
+      "ok": false,
+      "tp": 0,
+      "fp": 0,
+      "fn": 1
+     }
+    },
+    "exact": false
+   },
+   {
+    "id": "f14",
+    "tags": [
+     "paraphrase"
+    ],
+    "message": "Vegan please, chill trip, yoga and Ganga aarti",
+    "fields": {
+     "food": {
+      "gold": "veg",
+      "got": "veg",
+      "ok": true
+     },
+     "hotel_class": {
+      "gold": "mid",
+      "got": "mid",
+      "ok": true
+     },
+     "pace": {
+      "gold": "relaxed",
+      "got": "relaxed",
+      "ok": true
+     },
+     "travel_mode": {
+      "gold": "any",
+      "got": "any",
+      "ok": true
+     },
+     "nonstop_only": {
+      "gold": false,
+      "got": false,
+      "ok": true
+     },
+     "interests": {
+      "gold": [
+       "temple"
+      ],
+      "got": [],
+      "ok": false,
+      "tp": 0,
+      "fp": 0,
+      "fn": 1
+     },
+     "avoid": {
+      "gold": [],
+      "got": [],
+      "ok": true,
+      "tp": 0,
+      "fp": 0,
+      "fn": 0
+     }
+    },
+    "exact": false
+   },
+   {
+    "id": "f17",
+    "tags": [
+     "trap"
+    ],
+    "message": "I'm allergic to seafood",
+    "fields": {
+     "food": {
+      "gold": null,
+      "got": null,
+      "ok": true
+     },
+     "hotel_class": {
+      "gold": "mid",
+      "got": "mid",
+      "ok": true
+     },
+     "pace": {
+      "gold": "moderate",
+      "got": "moderate",
+      "ok": true
+     },
+     "travel_mode": {
+      "gold": "any",
+      "got": "any",
+      "ok": true
+     },
+     "nonstop_only": {
+      "gold": false,
+      "got": false,
+      "ok": true
+     },
+     "interests": {
+      "gold": [],
+      "got": [
+       "beach"
+      ],
+      "ok": false,
+      "tp": 0,
+      "fp": 1,
+      "fn": 0
+     },
+     "avoid": {
+      "gold": [],
+      "got": [],
+      "ok": true,
+      "tp": 0,
+      "fp": 0,
+      "fn": 0
+     }
+    },
+    "exact": false
+   },
+   {
+    "id": "f19",
+    "tags": [
+     "negation",
+     "paraphrase"
+    ],
+    "message": "Not interested in history, want beaches and nightlife",
+    "fields": {
+     "food": {
+      "gold": null,
+      "got": null,
+      "ok": true
+     },
+     "hotel_class": {
+      "gold": "mid",
+      "got": "mid",
+      "ok": true
+     },
+     "pace": {
+      "gold": "moderate",
+      "got": "moderate",
+      "ok": true
+     },
+     "travel_mode": {
+      "gold": "any",
+      "got": "any",
+      "ok": true
+     },
+     "nonstop_only": {
+      "gold": false,
+      "got": false,
+      "ok": true
+     },
+     "interests": {
+      "gold": [
+       "beach",
+       "nightlife"
+      ],
+      "got": [
+       "beach",
+       "history",
+       "nightlife"
+      ],
+      "ok": false,
+      "tp": 2,
+      "fp": 1,
+      "fn": 0
+     },
+     "avoid": {
+      "gold": [
+       "history"
+      ],
+      "got": [],
+      "ok": false,
+      "tp": 0,
+      "fp": 0,
+      "fn": 1
+     }
+    },
+    "exact": false
+   },
+   {
+    "id": "f22",
+    "tags": [
+     "negation",
+     "trap"
+    ],
+    "message": "budget trip, no non-veg",
+    "fields": {
+     "food": {
+      "gold": "veg",
+      "got": "non-veg",
+      "ok": false
+     },
+     "hotel_class": {
+      "gold": "budget",
+      "got": "budget",
+      "ok": true
+     },
+     "pace": {
+      "gold": "moderate",
+      "got": "moderate",
+      "ok": true
+     },
+     "travel_mode": {
+      "gold": "any",
+      "got": "any",
+      "ok": true
+     },
+     "nonstop_only": {
+      "gold": false,
+      "got": false,
+      "ok": true
+     },
+     "interests": {
+      "gold": [],
+      "got": [],
+      "ok": true,
+      "tp": 0,
+      "fp": 0,
+      "fn": 0
+     },
+     "avoid": {
+      "gold": [],
+      "got": [],
+      "ok": true,
+      "tp": 0,
+      "fp": 0,
+      "fn": 0
+     }
+    },
+    "exact": false
+   }
+  ],
+  "fell_back_to_keywords": 0
+ },
+ "retrieval_local": {
+  "n": 30,
+  "hit@1": 86.7,
+  "hit@3": 96.7,
+  "recall@3": 95.0,
+  "precision@3": 35.6,
+  "mrr": 0.919,
+  "failures": [
+   {
+    "id": "r05",
+    "city": "Jaipur",
+    "query": "astronomy and old scientific instruments",
+    "relevant": [
+     "jaipur-3"
+    ],
+    "got": [
+     "jaipur-0",
+     "jaipur-2",
+     "jaipur-3",
+     "jaipur-4",
+     "jaipur-6"
+    ],
+    "hit@1": false,
+    "hit@3": true,
+    "recall@3": 1.0,
+    "precision@3": 0.3333333333333333,
+    "rr": 0.3333333333333333,
+    "first_relevant_rank": 3
+   },
+   {
+    "id": "r11",
+    "city": "Delhi",
+    "query": "morning walk in a green park",
+    "relevant": [
+     "delhi-6"
+    ],
+    "got": [
+     "delhi-1",
+     "delhi-6",
+     "delhi-0",
+     "delhi-4",
+     "delhi-2"
+    ],
+    "hit@1": false,
+    "hit@3": true,
+    "recall@3": 1.0,
+    "precision@3": 0.3333333333333333,
+    "rr": 0.5,
+    "first_relevant_rank": 2
+   },
+   {
+    "id": "r20",
+    "city": "Kochi",
+    "query": "houseboat on the backwaters",
+    "relevant": [
+     "kochi-3"
+    ],
+    "got": [
+     "kochi-0",
+     "kochi-3",
+     "kochi-4",
+     "kochi-1",
+     "kochi-2"
+    ],
+    "hit@1": false,
+    "hit@3": true,
+    "recall@3": 1.0,
+    "precision@3": 0.3333333333333333,
+    "rr": 0.5,
+    "first_relevant_rank": 2
+   },
+   {
+    "id": "r24",
+    "city": "Varanasi",
+    "query": "Buddhist pilgrimage site",
+    "relevant": [
+     "varanasi-3"
+    ],
+    "got": [
+     "varanasi-0",
+     "varanasi-1",
+     "varanasi-2",
+     "varanasi-3",
+     "varanasi-4"
+    ],
+    "hit@1": false,
+    "hit@3": false,
+    "recall@3": 0.0,
+    "precision@3": 0.0,
+    "rr": 0.25,
+    "first_relevant_rank": 4
+   }
+  ],
+  "retriever": "local"
+ },
+ "retrieval_local_tag_queries": {
+  "n": 66,
+  "hit@1": 100.0,
+  "hit@3": 100.0,
+  "recall@3": 98.6,
+  "precision@3": 54.0,
+  "mrr": 1.0,
+  "failures": [],
+  "retriever": "local"
+ },
+ "e2e_offline": {
+  "n": 17,
+  "trips_fully_passing": 35.3,
+  "checks_passing": 95.7,
+  "checks_total": 345,
+  "per_check": {
+   "approval_blocked_for_broken_plan": {
+    "pass_rate": 0.0,
+    "passed": 0,
+    "n": 2,
+    "failed_cases": [
+     "t16",
+     "t17"
+    ]
+   },
+   "booking.matches_approved_plan": {
+    "pass_rate": 100.0,
+    "passed": 15,
+    "n": 15,
+    "failed_cases": []
+   },
+   "budget.matches_recomputed_total": {
+    "pass_rate": 100.0,
+    "passed": 15,
+    "n": 15,
+    "failed_cases": []
+   },
+   "budget.parts_add_up": {
+    "pass_rate": 100.0,
+    "passed": 15,
+    "n": 15,
+    "failed_cases": []
+   },
+   "budget.produced": {
+    "pass_rate": 100.0,
+    "passed": 15,
+    "n": 15,
+    "failed_cases": []
+   },
+   "budget.status_correct": {
+    "pass_rate": 100.0,
+    "passed": 15,
+    "n": 15,
+    "failed_cases": []
+   },
+   "budget.suggestions_close_gap": {
+    "pass_rate": 33.3,
+    "passed": 1,
+    "n": 3,
+    "failed_cases": [
+     "t05",
+     "t11"
+    ]
+   },
+   "budget.useful_suggestions": {
+    "pass_rate": 100.0,
+    "passed": 3,
+    "n": 3,
+    "failed_cases": []
+   },
+   "budget.uses_picked_mode": {
+    "pass_rate": 100.0,
+    "passed": 15,
+    "n": 15,
+    "failed_cases": []
+   },
+   "errors_shown_to_user": {
+    "pass_rate": 50.0,
+    "passed": 1,
+    "n": 2,
+    "failed_cases": [
+     "t17"
+    ]
+   },
+   "graph.no_agent_errors": {
+    "pass_rate": 100.0,
+    "passed": 15,
+    "n": 15,
+    "failed_cases": []
+   },
+   "graph.no_crash": {
+    "pass_rate": 100.0,
+    "passed": 2,
+    "n": 2,
+    "failed_cases": []
+   },
+   "graph.reaches_approval": {
+    "pass_rate": 100.0,
+    "passed": 15,
+    "n": 15,
+    "failed_cases": []
+   },
+   "itinerary.cost_from_sources": {
+    "pass_rate": 100.0,
+    "passed": 15,
+    "n": 15,
+    "failed_cases": []
+   },
+   "itinerary.covers_interests": {
+    "pass_rate": 91.7,
+    "passed": 11,
+    "n": 12,
+    "failed_cases": [
+     "t04"
+    ]
+   },
+   "itinerary.fits_pace_hours": {
+    "pass_rate": 100.0,
+    "passed": 15,
+    "n": 15,
+    "failed_cases": []
+   },
+   "itinerary.grounded_in_kb": {
+    "pass_rate": 100.0,
+    "passed": 15,
+    "n": 15,
+    "failed_cases": []
+   },
+   "itinerary.no_empty_days": {
+    "pass_rate": 66.7,
+    "passed": 10,
+    "n": 15,
+    "failed_cases": [
+     "t02",
+     "t03",
+     "t07",
+     "t08",
+     "t12"
+    ]
+   },
+   "itinerary.no_repeats": {
+    "pass_rate": 100.0,
+    "passed": 15,
+    "n": 15,
+    "failed_cases": []
+   },
+   "itinerary.produced": {
+    "pass_rate": 100.0,
+    "passed": 15,
+    "n": 15,
+    "failed_cases": []
+   },
+   "itinerary.rain_aware": {
+    "pass_rate": 0.0,
+    "passed": 0,
+    "n": 1,
+    "failed_cases": [
+     "t09"
+    ]
+   },
+   "itinerary.respects_avoid": {
+    "pass_rate": 100.0,
+    "passed": 1,
+    "n": 1,
+    "failed_cases": []
+   },
+   "itinerary.text_matches_sources": {
+    "pass_rate": 100.0,
+    "passed": 15,
+    "n": 15,
+    "failed_cases": []
+   },
+   "parse.matches_label": {
+    "pass_rate": 100.0,
+    "passed": 15,
+    "n": 15,
+    "failed_cases": []
+   },
+   "preferences.mode_matches_label": {
+    "pass_rate": 100.0,
+    "passed": 15,
+    "n": 15,
+    "failed_cases": []
+   },
+   "respond.amounts_kept_verbatim": {
+    "pass_rate": null,
+    "passed": 0,
+    "n": 0,
+    "failed_cases": []
+   },
+   "transport.honours_requested_mode": {
+    "pass_rate": 100.0,
+    "passed": 4,
+    "n": 4,
+    "failed_cases": []
+   },
+   "transport.pick_bookable_now": {
+    "pass_rate": 80.0,
+    "passed": 12,
+    "n": 15,
+    "failed_cases": [
+     "t05",
+     "t09",
+     "t12"
+    ]
+   },
+   "transport.pick_not_dominated": {
+    "pass_rate": 100.0,
+    "passed": 15,
+    "n": 15,
+    "failed_cases": []
+   },
+   "weather.alerts_complete": {
+    "pass_rate": 100.0,
+    "passed": 15,
+    "n": 15,
+    "failed_cases": []
+   },
+   "weather.season_matches_climate": {
+    "pass_rate": 100.0,
+    "passed": 15,
+    "n": 15,
+    "failed_cases": []
+   }
+  },
+  "latency_s": {
+   "p50": 0.015,
+   "p95": 0.024,
+   "max": 0.024
+  },
+  "llm_per_trip": {
+   "calls": 0,
+   "failed_calls": 0,
+   "input_tokens": 0,
+   "output_tokens": 0,
+   "cost_usd": 0.0
+  },
+  "rows": [
+   {
+    "id": "t01",
+    "tags": [
+     "happy_path"
+    ],
+    "input": "Plan a relaxed veg trip from Hyderabad to Goa on 10 Jan for 3 days, 2 people, budget 40k, love beaches and food",
+    "checks": {
+     "parse.matches_label": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "graph.reaches_approval": {
+      "ok": true,
+      "detail": "AWAITING_APPROVAL"
+     },
+     "graph.no_agent_errors": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "preferences.mode_matches_label": {
+      "ok": true,
+      "detail": "any (want any)"
+     },
+     "transport.honours_requested_mode": {
+      "ok": null,
+      "detail": "no mode requested"
+     },
+     "transport.pick_not_dominated": {
+      "ok": true,
+      "detail": "train 22478"
+     },
+     "transport.pick_bookable_now": {
+      "ok": true,
+      "detail": "train 22478: AVAILABLE 171"
+     },
+     "itinerary.produced": {
+      "ok": true,
+      "detail": "3 days"
+     },
+     "itinerary.grounded_in_kb": {
+      "ok": true,
+      "detail": "4/4 places from the Goa guide"
+     },
+     "itinerary.text_matches_sources": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.no_repeats": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.fits_pace_hours": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.respects_avoid": {
+      "ok": null,
+      "detail": "nothing to avoid"
+     },
+     "itinerary.covers_interests": {
+      "ok": true,
+      "detail": "2/2 interests covered"
+     },
+     "itinerary.no_empty_days": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.cost_from_sources": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.rain_aware": {
+      "ok": null,
+      "detail": "no rainy days"
+     },
+     "budget.produced": {
+      "ok": true,
+      "detail": "Rs 23,720 (WITHIN_BUDGET)"
+     },
+     "budget.parts_add_up": {
+      "ok": true,
+      "detail": "parts 23,720 vs total 23,720"
+     },
+     "budget.matches_recomputed_total": {
+      "ok": true,
+      "detail": "recomputed 23,720 vs agent 23,720"
+     },
+     "budget.uses_picked_mode": {
+      "ok": true,
+      "detail": "budget counts train, plan picks train"
+     },
+     "budget.status_correct": {
+      "ok": true,
+      "detail": "WITHIN_BUDGET, difference Rs 16,280"
+     },
+     "budget.useful_suggestions": {
+      "ok": null,
+      "detail": "within budget"
+     },
+     "budget.suggestions_close_gap": {
+      "ok": null,
+      "detail": "within budget"
+     },
+     "weather.alerts_complete": {
+      "ok": true,
+      "detail": "kinds ['food', 'safety', 'visa', 'weather']"
+     },
+     "weather.season_matches_climate": {
+      "ok": true,
+      "detail": "rainy season False, rain warning False"
+     },
+     "respond.amounts_kept_verbatim": {
+      "ok": null,
+      "detail": "reply is the deterministic summary (no LLM rewrite)"
+     },
+     "booking.matches_approved_plan": {
+      "ok": true,
+      "detail": "booked 22478 Hyderabad\u2013Goa Superfast Express, 3A (AC 3 Tier) + Ginger Calangute"
+     }
+    },
+    "latency_s": 0.023,
+    "agent_status": {
+     "preferences": "ok",
+     "flights": "ok",
+     "hotels": "ok",
+     "weather": "ok",
+     "transport": "ok",
+     "itinerary": "ok",
+     "budget": "ok"
+    },
+    "mock_agents": [
+     "flights",
+     "hotels",
+     "transport",
+     "weather"
+    ],
+    "planner": "rules",
+    "usage": {
+     "calls": 0,
+     "failures": 0,
+     "input_tokens": 0,
+     "output_tokens": 0
+    },
+    "passed": true
+   },
+   {
+    "id": "t02",
+    "tags": [
+     "happy_path",
+     "history"
+    ],
+    "input": "Mumbai to Udaipur on 5 Feb for 3 days, couple, budget 50k, love history and lakes",
+    "checks": {
+     "parse.matches_label": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "graph.reaches_approval": {
+      "ok": true,
+      "detail": "AWAITING_APPROVAL"
+     },
+     "graph.no_agent_errors": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "preferences.mode_matches_label": {
+      "ok": true,
+      "detail": "any (want any)"
+     },
+     "transport.honours_requested_mode": {
+      "ok": null,
+      "detail": "no mode requested"
+     },
+     "transport.pick_not_dominated": {
+      "ok": true,
+      "detail": "train 12682"
+     },
+     "transport.pick_bookable_now": {
+      "ok": true,
+      "detail": "train 12682: AVAILABLE 120"
+     },
+     "itinerary.produced": {
+      "ok": true,
+      "detail": "3 days"
+     },
+     "itinerary.grounded_in_kb": {
+      "ok": true,
+      "detail": "6/6 places from the Udaipur guide"
+     },
+     "itinerary.text_matches_sources": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.no_repeats": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.fits_pace_hours": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.respects_avoid": {
+      "ok": null,
+      "detail": "nothing to avoid"
+     },
+     "itinerary.covers_interests": {
+      "ok": true,
+      "detail": "1/1 interests covered"
+     },
+     "itinerary.no_empty_days": {
+      "ok": false,
+      "detail": "days with no planned place: [3]"
+     },
+     "itinerary.cost_from_sources": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.rain_aware": {
+      "ok": null,
+      "detail": "no rainy days"
+     },
+     "budget.produced": {
+      "ok": true,
+      "detail": "Rs 24,060 (WITHIN_BUDGET)"
+     },
+     "budget.parts_add_up": {
+      "ok": true,
+      "detail": "parts 24,060 vs total 24,060"
+     },
+     "budget.matches_recomputed_total": {
+      "ok": true,
+      "detail": "recomputed 24,060 vs agent 24,060"
+     },
+     "budget.uses_picked_mode": {
+      "ok": true,
+      "detail": "budget counts train, plan picks train"
+     },
+     "budget.status_correct": {
+      "ok": true,
+      "detail": "WITHIN_BUDGET, difference Rs 25,940"
+     },
+     "budget.useful_suggestions": {
+      "ok": null,
+      "detail": "within budget"
+     },
+     "budget.suggestions_close_gap": {
+      "ok": null,
+      "detail": "within budget"
+     },
+     "weather.alerts_complete": {
+      "ok": true,
+      "detail": "kinds ['food', 'safety', 'visa', 'weather']"
+     },
+     "weather.season_matches_climate": {
+      "ok": true,
+      "detail": "rainy season False, rain warning False"
+     },
+     "respond.amounts_kept_verbatim": {
+      "ok": null,
+      "detail": "reply is the deterministic summary (no LLM rewrite)"
+     },
+     "booking.matches_approved_plan": {
+      "ok": true,
+      "detail": "booked 12682 Mumbai\u2013Udaipur Superfast Express, 3A (AC 3 Tier) + Lemon Tree Hiran Magri"
+     }
+    },
+    "latency_s": 0.015,
+    "agent_status": {
+     "preferences": "ok",
+     "flights": "ok",
+     "hotels": "ok",
+     "weather": "ok",
+     "transport": "ok",
+     "itinerary": "ok",
+     "budget": "ok"
+    },
+    "mock_agents": [
+     "flights",
+     "hotels",
+     "transport",
+     "weather"
+    ],
+    "planner": "rules",
+    "usage": {
+     "calls": 0,
+     "failures": 0,
+     "input_tokens": 0,
+     "output_tokens": 0
+    },
+    "passed": false
+   },
+   {
+    "id": "t03",
+    "tags": [
+     "group",
+     "packed"
+    ],
+    "input": "Bengaluru to Jaipur on 14 Mar for 4 days, 4 people, packed schedule, budget 90k, forts and markets",
+    "checks": {
+     "parse.matches_label": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "graph.reaches_approval": {
+      "ok": true,
+      "detail": "AWAITING_APPROVAL"
+     },
+     "graph.no_agent_errors": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "preferences.mode_matches_label": {
+      "ok": true,
+      "detail": "any (want any)"
+     },
+     "transport.honours_requested_mode": {
+      "ok": null,
+      "detail": "no mode requested"
+     },
+     "transport.pick_not_dominated": {
+      "ok": true,
+      "detail": "flight SG-261"
+     },
+     "transport.pick_bookable_now": {
+      "ok": true,
+      "detail": "flight SG-261: AVAILABLE"
+     },
+     "itinerary.produced": {
+      "ok": true,
+      "detail": "4 days"
+     },
+     "itinerary.grounded_in_kb": {
+      "ok": true,
+      "detail": "7/7 places from the Jaipur guide"
+     },
+     "itinerary.text_matches_sources": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.no_repeats": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.fits_pace_hours": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.respects_avoid": {
+      "ok": null,
+      "detail": "nothing to avoid"
+     },
+     "itinerary.covers_interests": {
+      "ok": true,
+      "detail": "2/2 interests covered"
+     },
+     "itinerary.no_empty_days": {
+      "ok": false,
+      "detail": "days with no planned place: [4]"
+     },
+     "itinerary.cost_from_sources": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.rain_aware": {
+      "ok": null,
+      "detail": "no rainy days"
+     },
+     "budget.produced": {
+      "ok": true,
+      "detail": "Rs 112,460 (OVER_BUDGET)"
+     },
+     "budget.parts_add_up": {
+      "ok": true,
+      "detail": "parts 112,460 vs total 112,460"
+     },
+     "budget.matches_recomputed_total": {
+      "ok": true,
+      "detail": "recomputed 112,460 vs agent 112,460"
+     },
+     "budget.uses_picked_mode": {
+      "ok": true,
+      "detail": "budget counts flight, plan picks flight"
+     },
+     "budget.status_correct": {
+      "ok": true,
+      "detail": "OVER_BUDGET, difference Rs 22,460"
+     },
+     "budget.useful_suggestions": {
+      "ok": true,
+      "detail": "3 tips, total savings Rs 52,820"
+     },
+     "budget.suggestions_close_gap": {
+      "ok": true,
+      "detail": "savings Rs 52,820 vs over by Rs 22,460"
+     },
+     "weather.alerts_complete": {
+      "ok": true,
+      "detail": "kinds ['food', 'safety', 'visa', 'weather']"
+     },
+     "weather.season_matches_climate": {
+      "ok": true,
+      "detail": "rainy season False, rain warning False"
+     },
+     "respond.amounts_kept_verbatim": {
+      "ok": null,
+      "detail": "reply is the deterministic summary (no LLM rewrite)"
+     },
+     "booking.matches_approved_plan": {
+      "ok": true,
+      "detail": "booked SpiceJet SG-261, 1 stop + Lemon Tree Old City"
+     }
+    },
+    "latency_s": 0.017,
+    "agent_status": {
+     "preferences": "ok",
+     "flights": "ok",
+     "hotels": "ok",
+     "weather": "ok",
+     "transport": "ok",
+     "itinerary": "ok",
+     "budget": "ok"
+    },
+    "mock_agents": [
+     "flights",
+     "hotels",
+     "transport",
+     "weather"
+    ],
+    "planner": "rules",
+    "usage": {
+     "calls": 0,
+     "failures": 0,
+     "input_tokens": 0,
+     "output_tokens": 0
+    },
+    "passed": false
+   },
+   {
+    "id": "t04",
+    "tags": [
+     "mode_request",
+     "nonstop"
+    ],
+    "input": "Delhi to Varanasi on 20 Feb for 2 days, solo, temples and food, non-stop flights only",
+    "checks": {
+     "parse.matches_label": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "graph.reaches_approval": {
+      "ok": true,
+      "detail": "AWAITING_APPROVAL"
+     },
+     "graph.no_agent_errors": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "preferences.mode_matches_label": {
+      "ok": true,
+      "detail": "flight (want flight)"
+     },
+     "transport.honours_requested_mode": {
+      "ok": true,
+      "detail": "asked flight, got flight"
+     },
+     "transport.pick_not_dominated": {
+      "ok": true,
+      "detail": "flight IX-740"
+     },
+     "transport.pick_bookable_now": {
+      "ok": true,
+      "detail": "flight IX-740: AVAILABLE"
+     },
+     "itinerary.produced": {
+      "ok": true,
+      "detail": "2 days"
+     },
+     "itinerary.grounded_in_kb": {
+      "ok": true,
+      "detail": "3/3 places from the Varanasi guide"
+     },
+     "itinerary.text_matches_sources": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.no_repeats": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.fits_pace_hours": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.respects_avoid": {
+      "ok": null,
+      "detail": "nothing to avoid"
+     },
+     "itinerary.covers_interests": {
+      "ok": false,
+      "detail": "1/2 interests covered; missing ['food']"
+     },
+     "itinerary.no_empty_days": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.cost_from_sources": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.rain_aware": {
+      "ok": null,
+      "detail": "no rainy days"
+     },
+     "budget.produced": {
+      "ok": true,
+      "detail": "Rs 17,990 (NO_BUDGET)"
+     },
+     "budget.parts_add_up": {
+      "ok": true,
+      "detail": "parts 17,990 vs total 17,990"
+     },
+     "budget.matches_recomputed_total": {
+      "ok": true,
+      "detail": "recomputed 17,990 vs agent 17,990"
+     },
+     "budget.uses_picked_mode": {
+      "ok": true,
+      "detail": "budget counts flight, plan picks flight"
+     },
+     "budget.status_correct": {
+      "ok": true,
+      "detail": "NO_BUDGET, difference Rs 0"
+     },
+     "budget.useful_suggestions": {
+      "ok": null,
+      "detail": "within budget"
+     },
+     "budget.suggestions_close_gap": {
+      "ok": null,
+      "detail": "within budget"
+     },
+     "weather.alerts_complete": {
+      "ok": true,
+      "detail": "kinds ['food', 'safety', 'visa', 'weather']"
+     },
+     "weather.season_matches_climate": {
+      "ok": true,
+      "detail": "rainy season False, rain warning False"
+     },
+     "respond.amounts_kept_verbatim": {
+      "ok": null,
+      "detail": "reply is the deterministic summary (no LLM rewrite)"
+     },
+     "booking.matches_approved_plan": {
+      "ok": true,
+      "detail": "booked Air India Express IX-740, non-stop + Ginger Godowlia"
+     }
+    },
+    "latency_s": 0.015,
+    "agent_status": {
+     "preferences": "ok",
+     "flights": "ok",
+     "hotels": "ok",
+     "weather": "ok",
+     "transport": "ok",
+     "itinerary": "ok",
+     "budget": "ok"
+    },
+    "mock_agents": [
+     "flights",
+     "hotels",
+     "transport",
+     "weather"
+    ],
+    "planner": "rules",
+    "usage": {
+     "calls": 0,
+     "failures": 0,
+     "input_tokens": 0,
+     "output_tokens": 0
+    },
+    "passed": false
+   },
+   {
+    "id": "t05",
+    "tags": [
+     "mode_request",
+     "short_route",
+     "tight_budget"
+    ],
+    "input": "Chennai to Bengaluru on 6 Mar for 2 days, 3 friends, budget 15k, by train",
+    "checks": {
+     "parse.matches_label": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "graph.reaches_approval": {
+      "ok": true,
+      "detail": "AWAITING_APPROVAL"
+     },
+     "graph.no_agent_errors": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "preferences.mode_matches_label": {
+      "ok": true,
+      "detail": "train (want train)"
+     },
+     "transport.honours_requested_mode": {
+      "ok": true,
+      "detail": "asked train, got train"
+     },
+     "transport.pick_not_dominated": {
+      "ok": true,
+      "detail": "train 22955"
+     },
+     "transport.pick_bookable_now": {
+      "ok": false,
+      "detail": "train 22955: Booking opens 04 Jan"
+     },
+     "itinerary.produced": {
+      "ok": true,
+      "detail": "2 days"
+     },
+     "itinerary.grounded_in_kb": {
+      "ok": true,
+      "detail": "4/4 places from the Bengaluru guide"
+     },
+     "itinerary.text_matches_sources": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.no_repeats": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.fits_pace_hours": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.respects_avoid": {
+      "ok": null,
+      "detail": "nothing to avoid"
+     },
+     "itinerary.covers_interests": {
+      "ok": null,
+      "detail": "no matching interests"
+     },
+     "itinerary.no_empty_days": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.cost_from_sources": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.rain_aware": {
+      "ok": null,
+      "detail": "no rainy days"
+     },
+     "budget.produced": {
+      "ok": true,
+      "detail": "Rs 20,770 (OVER_BUDGET)"
+     },
+     "budget.parts_add_up": {
+      "ok": true,
+      "detail": "parts 20,770 vs total 20,770"
+     },
+     "budget.matches_recomputed_total": {
+      "ok": true,
+      "detail": "recomputed 20,770 vs agent 20,770"
+     },
+     "budget.uses_picked_mode": {
+      "ok": true,
+      "detail": "budget counts train, plan picks train"
+     },
+     "budget.status_correct": {
+      "ok": true,
+      "detail": "OVER_BUDGET, difference Rs 5,770"
+     },
+     "budget.useful_suggestions": {
+      "ok": true,
+      "detail": "2 tips, total savings Rs 5,000"
+     },
+     "budget.suggestions_close_gap": {
+      "ok": false,
+      "detail": "savings Rs 5,000 vs over by Rs 5,770"
+     },
+     "weather.alerts_complete": {
+      "ok": true,
+      "detail": "kinds ['food', 'safety', 'visa', 'weather']"
+     },
+     "weather.season_matches_climate": {
+      "ok": true,
+      "detail": "rainy season False, rain warning False"
+     },
+     "respond.amounts_kept_verbatim": {
+      "ok": null,
+      "detail": "reply is the deterministic summary (no LLM rewrite)"
+     },
+     "booking.matches_approved_plan": {
+      "ok": true,
+      "detail": "booked 22955 Chennai\u2013Bengaluru Superfast Express, 3A (AC 3 Tier) + Holiday Inn Express Koramangala"
+     }
+    },
+    "latency_s": 0.015,
+    "agent_status": {
+     "preferences": "ok",
+     "flights": "ok",
+     "hotels": "ok",
+     "weather": "ok",
+     "transport": "ok",
+     "itinerary": "ok",
+     "budget": "ok"
+    },
+    "mock_agents": [
+     "flights",
+     "hotels",
+     "transport",
+     "weather"
+    ],
+    "planner": "rules",
+    "usage": {
+     "calls": 0,
+     "failures": 0,
+     "input_tokens": 0,
+     "output_tokens": 0
+    },
+    "passed": false
+   },
+   {
+    "id": "t06",
+    "tags": [
+     "mode_request",
+     "bus"
+    ],
+    "input": "Hyderabad to Bengaluru on 12 Jan for 3 days, 2 people, sleeper bus, budget hotel, nature and food",
+    "checks": {
+     "parse.matches_label": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "graph.reaches_approval": {
+      "ok": true,
+      "detail": "AWAITING_APPROVAL"
+     },
+     "graph.no_agent_errors": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "preferences.mode_matches_label": {
+      "ok": true,
+      "detail": "bus (want bus)"
+     },
+     "transport.honours_requested_mode": {
+      "ok": true,
+      "detail": "asked bus, got bus"
+     },
+     "transport.pick_not_dominated": {
+      "ok": true,
+      "detail": "bus VRLT-9806"
+     },
+     "transport.pick_bookable_now": {
+      "ok": true,
+      "detail": "bus VRLT-9806: AVAILABLE 3"
+     },
+     "itinerary.produced": {
+      "ok": true,
+      "detail": "3 days"
+     },
+     "itinerary.grounded_in_kb": {
+      "ok": true,
+      "detail": "6/6 places from the Bengaluru guide"
+     },
+     "itinerary.text_matches_sources": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.no_repeats": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.fits_pace_hours": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.respects_avoid": {
+      "ok": null,
+      "detail": "nothing to avoid"
+     },
+     "itinerary.covers_interests": {
+      "ok": true,
+      "detail": "2/2 interests covered"
+     },
+     "itinerary.no_empty_days": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.cost_from_sources": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.rain_aware": {
+      "ok": null,
+      "detail": "no rainy days"
+     },
+     "budget.produced": {
+      "ok": true,
+      "detail": "Rs 15,160 (NO_BUDGET)"
+     },
+     "budget.parts_add_up": {
+      "ok": true,
+      "detail": "parts 15,160 vs total 15,160"
+     },
+     "budget.matches_recomputed_total": {
+      "ok": true,
+      "detail": "recomputed 15,160 vs agent 15,160"
+     },
+     "budget.uses_picked_mode": {
+      "ok": true,
+      "detail": "budget counts bus, plan picks bus"
+     },
+     "budget.status_correct": {
+      "ok": true,
+      "detail": "NO_BUDGET, difference Rs 0"
+     },
+     "budget.useful_suggestions": {
+      "ok": null,
+      "detail": "within budget"
+     },
+     "budget.suggestions_close_gap": {
+      "ok": null,
+      "detail": "within budget"
+     },
+     "weather.alerts_complete": {
+      "ok": true,
+      "detail": "kinds ['food', 'safety', 'visa', 'weather']"
+     },
+     "weather.season_matches_climate": {
+      "ok": true,
+      "detail": "rainy season False, rain warning False"
+     },
+     "respond.amounts_kept_verbatim": {
+      "ok": null,
+      "detail": "reply is the deterministic summary (no LLM rewrite)"
+     },
+     "booking.matches_approved_plan": {
+      "ok": true,
+      "detail": "booked VRL Travels Non-AC Sleeper (2+1) (VRLT-9806) + Zostel Koramangala"
+     }
+    },
+    "latency_s": 0.024,
+    "agent_status": {
+     "preferences": "ok",
+     "flights": "ok",
+     "hotels": "ok",
+     "weather": "ok",
+     "transport": "ok",
+     "itinerary": "ok",
+     "budget": "ok"
+    },
+    "mock_agents": [
+     "flights",
+     "hotels",
+     "transport",
+     "weather"
+    ],
+    "planner": "rules",
+    "usage": {
+     "calls": 0,
+     "failures": 0,
+     "input_tokens": 0,
+     "output_tokens": 0
+    },
+    "passed": true
+   },
+   {
+    "id": "t07",
+    "tags": [
+     "mode_request",
+     "impossible_mode"
+    ],
+    "input": "Delhi to Kochi on 15 Jan for 4 days, solo, by bus, backwaters and culture",
+    "checks": {
+     "parse.matches_label": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "graph.reaches_approval": {
+      "ok": true,
+      "detail": "AWAITING_APPROVAL"
+     },
+     "graph.no_agent_errors": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "preferences.mode_matches_label": {
+      "ok": true,
+      "detail": "bus (want bus)"
+     },
+     "transport.honours_requested_mode": {
+      "ok": true,
+      "detail": "asked bus, got flight (user told none exist)"
+     },
+     "transport.pick_not_dominated": {
+      "ok": true,
+      "detail": "flight SG-735"
+     },
+     "transport.pick_bookable_now": {
+      "ok": true,
+      "detail": "flight SG-735: AVAILABLE"
+     },
+     "itinerary.produced": {
+      "ok": true,
+      "detail": "4 days"
+     },
+     "itinerary.grounded_in_kb": {
+      "ok": true,
+      "detail": "6/6 places from the Kochi guide"
+     },
+     "itinerary.text_matches_sources": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.no_repeats": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.fits_pace_hours": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.respects_avoid": {
+      "ok": null,
+      "detail": "nothing to avoid"
+     },
+     "itinerary.covers_interests": {
+      "ok": true,
+      "detail": "2/2 interests covered"
+     },
+     "itinerary.no_empty_days": {
+      "ok": false,
+      "detail": "days with no planned place: [4]"
+     },
+     "itinerary.cost_from_sources": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.rain_aware": {
+      "ok": null,
+      "detail": "no rainy days"
+     },
+     "budget.produced": {
+      "ok": true,
+      "detail": "Rs 42,850 (NO_BUDGET)"
+     },
+     "budget.parts_add_up": {
+      "ok": true,
+      "detail": "parts 42,850 vs total 42,850"
+     },
+     "budget.matches_recomputed_total": {
+      "ok": true,
+      "detail": "recomputed 42,850 vs agent 42,850"
+     },
+     "budget.uses_picked_mode": {
+      "ok": true,
+      "detail": "budget counts flight, plan picks flight"
+     },
+     "budget.status_correct": {
+      "ok": true,
+      "detail": "NO_BUDGET, difference Rs 0"
+     },
+     "budget.useful_suggestions": {
+      "ok": null,
+      "detail": "within budget"
+     },
+     "budget.suggestions_close_gap": {
+      "ok": null,
+      "detail": "within budget"
+     },
+     "weather.alerts_complete": {
+      "ok": true,
+      "detail": "kinds ['food', 'safety', 'visa', 'weather']"
+     },
+     "weather.season_matches_climate": {
+      "ok": true,
+      "detail": "rainy season False, rain warning False"
+     },
+     "respond.amounts_kept_verbatim": {
+      "ok": null,
+      "detail": "reply is the deterministic summary (no LLM rewrite)"
+     },
+     "booking.matches_approved_plan": {
+      "ok": true,
+      "detail": "booked SpiceJet SG-735, 1 stop + Holiday Inn Express Marine Drive"
+     }
+    },
+    "latency_s": 0.012,
+    "agent_status": {
+     "preferences": "ok",
+     "flights": "ok",
+     "hotels": "ok",
+     "weather": "ok",
+     "transport": "partial",
+     "itinerary": "ok",
+     "budget": "ok"
+    },
+    "mock_agents": [
+     "flights",
+     "hotels",
+     "transport",
+     "weather"
+    ],
+    "planner": "rules",
+    "usage": {
+     "calls": 0,
+     "failures": 0,
+     "input_tokens": 0,
+     "output_tokens": 0
+    },
+    "passed": false
+   },
+   {
+    "id": "t08",
+    "tags": [
+     "luxury"
+    ],
+    "input": "Delhi to Udaipur on 10 Feb for 3 days, 2 people, luxury, budget 2 lakh, palaces and sunset views",
+    "checks": {
+     "parse.matches_label": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "graph.reaches_approval": {
+      "ok": true,
+      "detail": "AWAITING_APPROVAL"
+     },
+     "graph.no_agent_errors": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "preferences.mode_matches_label": {
+      "ok": true,
+      "detail": "any (want any)"
+     },
+     "transport.honours_requested_mode": {
+      "ok": null,
+      "detail": "no mode requested"
+     },
+     "transport.pick_not_dominated": {
+      "ok": true,
+      "detail": "flight QP-289"
+     },
+     "transport.pick_bookable_now": {
+      "ok": true,
+      "detail": "flight QP-289: AVAILABLE"
+     },
+     "itinerary.produced": {
+      "ok": true,
+      "detail": "3 days"
+     },
+     "itinerary.grounded_in_kb": {
+      "ok": true,
+      "detail": "6/6 places from the Udaipur guide"
+     },
+     "itinerary.text_matches_sources": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.no_repeats": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.fits_pace_hours": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.respects_avoid": {
+      "ok": null,
+      "detail": "nothing to avoid"
+     },
+     "itinerary.covers_interests": {
+      "ok": true,
+      "detail": "2/2 interests covered"
+     },
+     "itinerary.no_empty_days": {
+      "ok": false,
+      "detail": "days with no planned place: [3]"
+     },
+     "itinerary.cost_from_sources": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.rain_aware": {
+      "ok": null,
+      "detail": "no rainy days"
+     },
+     "budget.produced": {
+      "ok": true,
+      "detail": "Rs 52,360 (WITHIN_BUDGET)"
+     },
+     "budget.parts_add_up": {
+      "ok": true,
+      "detail": "parts 52,360 vs total 52,360"
+     },
+     "budget.matches_recomputed_total": {
+      "ok": true,
+      "detail": "recomputed 52,360 vs agent 52,360"
+     },
+     "budget.uses_picked_mode": {
+      "ok": true,
+      "detail": "budget counts flight, plan picks flight"
+     },
+     "budget.status_correct": {
+      "ok": true,
+      "detail": "WITHIN_BUDGET, difference Rs 147,640"
+     },
+     "budget.useful_suggestions": {
+      "ok": null,
+      "detail": "within budget"
+     },
+     "budget.suggestions_close_gap": {
+      "ok": null,
+      "detail": "within budget"
+     },
+     "weather.alerts_complete": {
+      "ok": true,
+      "detail": "kinds ['food', 'safety', 'visa', 'weather']"
+     },
+     "weather.season_matches_climate": {
+      "ok": true,
+      "detail": "rainy season False, rain warning False"
+     },
+     "respond.amounts_kept_verbatim": {
+      "ok": null,
+      "detail": "reply is the deterministic summary (no LLM rewrite)"
+     },
+     "booking.matches_approved_plan": {
+      "ok": true,
+      "detail": "booked Akasa Air QP-289, 1 stop + ITC Lake Pichola"
+     }
+    },
+    "latency_s": 0.014,
+    "agent_status": {
+     "preferences": "ok",
+     "flights": "ok",
+     "hotels": "ok",
+     "weather": "ok",
+     "transport": "ok",
+     "itinerary": "ok",
+     "budget": "ok"
+    },
+    "mock_agents": [
+     "flights",
+     "hotels",
+     "transport",
+     "weather"
+    ],
+    "planner": "rules",
+    "usage": {
+     "calls": 0,
+     "failures": 0,
+     "input_tokens": 0,
+     "output_tokens": 0
+    },
+    "passed": false
+   },
+   {
+    "id": "t09",
+    "tags": [
+     "monsoon"
+    ],
+    "input": "Mumbai to Goa on 15 Jul for 3 days, 2 people, budget 35k, beaches and nature",
+    "checks": {
+     "parse.matches_label": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "graph.reaches_approval": {
+      "ok": true,
+      "detail": "AWAITING_APPROVAL"
+     },
+     "graph.no_agent_errors": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "preferences.mode_matches_label": {
+      "ok": true,
+      "detail": "any (want any)"
+     },
+     "transport.honours_requested_mode": {
+      "ok": null,
+      "detail": "no mode requested"
+     },
+     "transport.pick_not_dominated": {
+      "ok": true,
+      "detail": "train 10168"
+     },
+     "transport.pick_bookable_now": {
+      "ok": false,
+      "detail": "train 10168: Booking opens 15 May"
+     },
+     "itinerary.produced": {
+      "ok": true,
+      "detail": "3 days"
+     },
+     "itinerary.grounded_in_kb": {
+      "ok": true,
+      "detail": "5/5 places from the Goa guide"
+     },
+     "itinerary.text_matches_sources": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.no_repeats": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.fits_pace_hours": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.respects_avoid": {
+      "ok": null,
+      "detail": "nothing to avoid"
+     },
+     "itinerary.covers_interests": {
+      "ok": true,
+      "detail": "2/2 interests covered"
+     },
+     "itinerary.no_empty_days": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.cost_from_sources": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.rain_aware": {
+      "ok": false,
+      "detail": "outdoor on rainy days: day 3: Palolem Beach"
+     },
+     "budget.produced": {
+      "ok": true,
+      "detail": "Rs 22,180 (WITHIN_BUDGET)"
+     },
+     "budget.parts_add_up": {
+      "ok": true,
+      "detail": "parts 22,180 vs total 22,180"
+     },
+     "budget.matches_recomputed_total": {
+      "ok": true,
+      "detail": "recomputed 22,180 vs agent 22,180"
+     },
+     "budget.uses_picked_mode": {
+      "ok": true,
+      "detail": "budget counts train, plan picks train"
+     },
+     "budget.status_correct": {
+      "ok": true,
+      "detail": "WITHIN_BUDGET, difference Rs 12,820"
+     },
+     "budget.useful_suggestions": {
+      "ok": null,
+      "detail": "within budget"
+     },
+     "budget.suggestions_close_gap": {
+      "ok": null,
+      "detail": "within budget"
+     },
+     "weather.alerts_complete": {
+      "ok": true,
+      "detail": "kinds ['food', 'safety', 'visa', 'weather']"
+     },
+     "weather.season_matches_climate": {
+      "ok": true,
+      "detail": "rainy season True, rain warning True"
+     },
+     "respond.amounts_kept_verbatim": {
+      "ok": null,
+      "detail": "reply is the deterministic summary (no LLM rewrite)"
+     },
+     "booking.matches_approved_plan": {
+      "ok": true,
+      "detail": "booked 10168 Mumbai\u2013Goa Express, 3A (AC 3 Tier) + Ginger Calangute"
+     }
+    },
+    "latency_s": 0.015,
+    "agent_status": {
+     "preferences": "ok",
+     "flights": "ok",
+     "hotels": "ok",
+     "weather": "ok",
+     "transport": "ok",
+     "itinerary": "ok",
+     "budget": "ok"
+    },
+    "mock_agents": [
+     "flights",
+     "hotels",
+     "transport",
+     "weather"
+    ],
+    "planner": "rules",
+    "usage": {
+     "calls": 0,
+     "failures": 0,
+     "input_tokens": 0,
+     "output_tokens": 0
+    },
+    "passed": false
+   },
+   {
+    "id": "t10",
+    "tags": [
+     "avoid"
+    ],
+    "input": "Hyderabad to Goa on 20 Jan for 3 days, 2 people, no beaches, history and culture, budget 45k",
+    "checks": {
+     "parse.matches_label": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "graph.reaches_approval": {
+      "ok": true,
+      "detail": "AWAITING_APPROVAL"
+     },
+     "graph.no_agent_errors": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "preferences.mode_matches_label": {
+      "ok": true,
+      "detail": "any (want any)"
+     },
+     "transport.honours_requested_mode": {
+      "ok": null,
+      "detail": "no mode requested"
+     },
+     "transport.pick_not_dominated": {
+      "ok": true,
+      "detail": "train 12749"
+     },
+     "transport.pick_bookable_now": {
+      "ok": true,
+      "detail": "train 12749: AVAILABLE 120"
+     },
+     "itinerary.produced": {
+      "ok": true,
+      "detail": "3 days"
+     },
+     "itinerary.grounded_in_kb": {
+      "ok": true,
+      "detail": "5/5 places from the Goa guide"
+     },
+     "itinerary.text_matches_sources": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.no_repeats": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.fits_pace_hours": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.respects_avoid": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.covers_interests": {
+      "ok": true,
+      "detail": "2/2 interests covered"
+     },
+     "itinerary.no_empty_days": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.cost_from_sources": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.rain_aware": {
+      "ok": null,
+      "detail": "no rainy days"
+     },
+     "budget.produced": {
+      "ok": true,
+      "detail": "Rs 24,320 (WITHIN_BUDGET)"
+     },
+     "budget.parts_add_up": {
+      "ok": true,
+      "detail": "parts 24,320 vs total 24,320"
+     },
+     "budget.matches_recomputed_total": {
+      "ok": true,
+      "detail": "recomputed 24,320 vs agent 24,320"
+     },
+     "budget.uses_picked_mode": {
+      "ok": true,
+      "detail": "budget counts train, plan picks train"
+     },
+     "budget.status_correct": {
+      "ok": true,
+      "detail": "WITHIN_BUDGET, difference Rs 20,680"
+     },
+     "budget.useful_suggestions": {
+      "ok": null,
+      "detail": "within budget"
+     },
+     "budget.suggestions_close_gap": {
+      "ok": null,
+      "detail": "within budget"
+     },
+     "weather.alerts_complete": {
+      "ok": true,
+      "detail": "kinds ['food', 'safety', 'visa', 'weather']"
+     },
+     "weather.season_matches_climate": {
+      "ok": true,
+      "detail": "rainy season False, rain warning False"
+     },
+     "respond.amounts_kept_verbatim": {
+      "ok": null,
+      "detail": "reply is the deterministic summary (no LLM rewrite)"
+     },
+     "booking.matches_approved_plan": {
+      "ok": true,
+      "detail": "booked 12749 Hyderabad\u2013Goa Superfast Express, 3A (AC 3 Tier) + Ginger Calangute"
+     }
+    },
+    "latency_s": 0.014,
+    "agent_status": {
+     "preferences": "ok",
+     "flights": "ok",
+     "hotels": "ok",
+     "weather": "ok",
+     "transport": "ok",
+     "itinerary": "ok",
+     "budget": "ok"
+    },
+    "mock_agents": [
+     "flights",
+     "hotels",
+     "transport",
+     "weather"
+    ],
+    "planner": "rules",
+    "usage": {
+     "calls": 0,
+     "failures": 0,
+     "input_tokens": 0,
+     "output_tokens": 0
+    },
+    "passed": true
+   },
+   {
+    "id": "t11",
+    "tags": [
+     "very_tight_budget"
+    ],
+    "input": "Kochi to Delhi on 1 Feb for 3 days, 2 people, budget 10k",
+    "checks": {
+     "parse.matches_label": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "graph.reaches_approval": {
+      "ok": true,
+      "detail": "AWAITING_APPROVAL"
+     },
+     "graph.no_agent_errors": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "preferences.mode_matches_label": {
+      "ok": true,
+      "detail": "any (want any)"
+     },
+     "transport.honours_requested_mode": {
+      "ok": null,
+      "detail": "no mode requested"
+     },
+     "transport.pick_not_dominated": {
+      "ok": true,
+      "detail": "flight IX-756"
+     },
+     "transport.pick_bookable_now": {
+      "ok": true,
+      "detail": "flight IX-756: AVAILABLE"
+     },
+     "itinerary.produced": {
+      "ok": true,
+      "detail": "3 days"
+     },
+     "itinerary.grounded_in_kb": {
+      "ok": true,
+      "detail": "7/7 places from the Delhi guide"
+     },
+     "itinerary.text_matches_sources": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.no_repeats": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.fits_pace_hours": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.respects_avoid": {
+      "ok": null,
+      "detail": "nothing to avoid"
+     },
+     "itinerary.covers_interests": {
+      "ok": null,
+      "detail": "no matching interests"
+     },
+     "itinerary.no_empty_days": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.cost_from_sources": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.rain_aware": {
+      "ok": null,
+      "detail": "no rainy days"
+     },
+     "budget.produced": {
+      "ok": true,
+      "detail": "Rs 49,020 (OVER_BUDGET)"
+     },
+     "budget.parts_add_up": {
+      "ok": true,
+      "detail": "parts 49,020 vs total 49,020"
+     },
+     "budget.matches_recomputed_total": {
+      "ok": true,
+      "detail": "recomputed 49,020 vs agent 49,020"
+     },
+     "budget.uses_picked_mode": {
+      "ok": true,
+      "detail": "budget counts flight, plan picks flight"
+     },
+     "budget.status_correct": {
+      "ok": true,
+      "detail": "OVER_BUDGET, difference Rs 39,020"
+     },
+     "budget.useful_suggestions": {
+      "ok": true,
+      "detail": "2 tips, total savings Rs 24,100"
+     },
+     "budget.suggestions_close_gap": {
+      "ok": false,
+      "detail": "savings Rs 24,100 vs over by Rs 39,020"
+     },
+     "weather.alerts_complete": {
+      "ok": true,
+      "detail": "kinds ['food', 'safety', 'visa', 'weather']"
+     },
+     "weather.season_matches_climate": {
+      "ok": true,
+      "detail": "rainy season False, rain warning False"
+     },
+     "respond.amounts_kept_verbatim": {
+      "ok": null,
+      "detail": "reply is the deterministic summary (no LLM rewrite)"
+     },
+     "booking.matches_approved_plan": {
+      "ok": true,
+      "detail": "booked Air India Express IX-756, non-stop + Zostel Paharganj"
+     }
+    },
+    "latency_s": 0.013,
+    "agent_status": {
+     "preferences": "ok",
+     "flights": "ok",
+     "hotels": "ok",
+     "weather": "ok",
+     "transport": "ok",
+     "itinerary": "ok",
+     "budget": "ok"
+    },
+    "mock_agents": [
+     "flights",
+     "hotels",
+     "transport",
+     "weather"
+    ],
+    "planner": "rules",
+    "usage": {
+     "calls": 0,
+     "failures": 0,
+     "input_tokens": 0,
+     "output_tokens": 0
+    },
+    "passed": false
+   },
+   {
+    "id": "t12",
+    "tags": [
+     "long_trip",
+     "family"
+    ],
+    "input": "Chennai to Jaipur on 1 Mar for 6 days, 5 people, relaxed, with kids, budget 1.5 lakh",
+    "checks": {
+     "parse.matches_label": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "graph.reaches_approval": {
+      "ok": true,
+      "detail": "AWAITING_APPROVAL"
+     },
+     "graph.no_agent_errors": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "preferences.mode_matches_label": {
+      "ok": true,
+      "detail": "any (want any)"
+     },
+     "transport.honours_requested_mode": {
+      "ok": null,
+      "detail": "no mode requested"
+     },
+     "transport.pick_not_dominated": {
+      "ok": true,
+      "detail": "train 12251"
+     },
+     "transport.pick_bookable_now": {
+      "ok": false,
+      "detail": "train 12251: Booking opens 30 Dec"
+     },
+     "itinerary.produced": {
+      "ok": true,
+      "detail": "6 days"
+     },
+     "itinerary.grounded_in_kb": {
+      "ok": true,
+      "detail": "7/7 places from the Jaipur guide"
+     },
+     "itinerary.text_matches_sources": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.no_repeats": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.fits_pace_hours": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.respects_avoid": {
+      "ok": null,
+      "detail": "nothing to avoid"
+     },
+     "itinerary.covers_interests": {
+      "ok": null,
+      "detail": "no matching interests"
+     },
+     "itinerary.no_empty_days": {
+      "ok": false,
+      "detail": "days with no planned place: [5, 6]"
+     },
+     "itinerary.cost_from_sources": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.rain_aware": {
+      "ok": null,
+      "detail": "no rainy days"
+     },
+     "budget.produced": {
+      "ok": true,
+      "detail": "Rs 136,650 (WITHIN_BUDGET)"
+     },
+     "budget.parts_add_up": {
+      "ok": true,
+      "detail": "parts 136,650 vs total 136,650"
+     },
+     "budget.matches_recomputed_total": {
+      "ok": true,
+      "detail": "recomputed 136,650 vs agent 136,650"
+     },
+     "budget.uses_picked_mode": {
+      "ok": true,
+      "detail": "budget counts train, plan picks train"
+     },
+     "budget.status_correct": {
+      "ok": true,
+      "detail": "WITHIN_BUDGET, difference Rs 13,350"
+     },
+     "budget.useful_suggestions": {
+      "ok": null,
+      "detail": "within budget"
+     },
+     "budget.suggestions_close_gap": {
+      "ok": null,
+      "detail": "within budget"
+     },
+     "weather.alerts_complete": {
+      "ok": true,
+      "detail": "kinds ['food', 'safety', 'visa', 'weather']"
+     },
+     "weather.season_matches_climate": {
+      "ok": true,
+      "detail": "rainy season False, rain warning False"
+     },
+     "respond.amounts_kept_verbatim": {
+      "ok": null,
+      "detail": "reply is the deterministic summary (no LLM rewrite)"
+     },
+     "booking.matches_approved_plan": {
+      "ok": true,
+      "detail": "booked 12251 Chennai\u2013Jaipur Duronto Express, 3A (AC 3 Tier) + Ginger C-Scheme"
+     }
+    },
+    "latency_s": 0.013,
+    "agent_status": {
+     "preferences": "ok",
+     "flights": "ok",
+     "hotels": "ok",
+     "weather": "ok",
+     "transport": "ok",
+     "itinerary": "ok",
+     "budget": "ok"
+    },
+    "mock_agents": [
+     "flights",
+     "hotels",
+     "transport",
+     "weather"
+    ],
+    "planner": "rules",
+    "usage": {
+     "calls": 0,
+     "failures": 0,
+     "input_tokens": 0,
+     "output_tokens": 0
+    },
+    "passed": false
+   },
+   {
+    "id": "t13",
+    "tags": [
+     "one_day"
+    ],
+    "input": "Hyderabad to Chennai on 8 Jan for 1 day, solo, food",
+    "checks": {
+     "parse.matches_label": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "graph.reaches_approval": {
+      "ok": true,
+      "detail": "AWAITING_APPROVAL"
+     },
+     "graph.no_agent_errors": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "preferences.mode_matches_label": {
+      "ok": true,
+      "detail": "any (want any)"
+     },
+     "transport.honours_requested_mode": {
+      "ok": null,
+      "detail": "no mode requested"
+     },
+     "transport.pick_not_dominated": {
+      "ok": true,
+      "detail": "train 22148"
+     },
+     "transport.pick_bookable_now": {
+      "ok": true,
+      "detail": "train 22148: AVAILABLE 45"
+     },
+     "itinerary.produced": {
+      "ok": true,
+      "detail": "1 days"
+     },
+     "itinerary.grounded_in_kb": {
+      "ok": true,
+      "detail": "4/4 places from the Chennai guide"
+     },
+     "itinerary.text_matches_sources": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.no_repeats": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.fits_pace_hours": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.respects_avoid": {
+      "ok": null,
+      "detail": "nothing to avoid"
+     },
+     "itinerary.covers_interests": {
+      "ok": true,
+      "detail": "1/1 interests covered"
+     },
+     "itinerary.no_empty_days": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.cost_from_sources": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.rain_aware": {
+      "ok": null,
+      "detail": "no rainy days"
+     },
+     "budget.produced": {
+      "ok": true,
+      "detail": "Rs 7,785 (NO_BUDGET)"
+     },
+     "budget.parts_add_up": {
+      "ok": true,
+      "detail": "parts 7,785 vs total 7,785"
+     },
+     "budget.matches_recomputed_total": {
+      "ok": true,
+      "detail": "recomputed 7,785 vs agent 7,785"
+     },
+     "budget.uses_picked_mode": {
+      "ok": true,
+      "detail": "budget counts train, plan picks train"
+     },
+     "budget.status_correct": {
+      "ok": true,
+      "detail": "NO_BUDGET, difference Rs 0"
+     },
+     "budget.useful_suggestions": {
+      "ok": null,
+      "detail": "within budget"
+     },
+     "budget.suggestions_close_gap": {
+      "ok": null,
+      "detail": "within budget"
+     },
+     "weather.alerts_complete": {
+      "ok": true,
+      "detail": "kinds ['food', 'safety', 'visa', 'weather']"
+     },
+     "weather.season_matches_climate": {
+      "ok": true,
+      "detail": "rainy season False, rain warning False"
+     },
+     "respond.amounts_kept_verbatim": {
+      "ok": null,
+      "detail": "reply is the deterministic summary (no LLM rewrite)"
+     },
+     "booking.matches_approved_plan": {
+      "ok": true,
+      "detail": "booked 22148 Hyderabad\u2013Chennai Superfast Express, 3A (AC 3 Tier) + Lemon Tree Egmore"
+     }
+    },
+    "latency_s": 0.019,
+    "agent_status": {
+     "preferences": "ok",
+     "flights": "ok",
+     "hotels": "ok",
+     "weather": "ok",
+     "transport": "ok",
+     "itinerary": "ok",
+     "budget": "ok"
+    },
+    "mock_agents": [
+     "flights",
+     "hotels",
+     "transport",
+     "weather"
+    ],
+    "planner": "rules",
+    "usage": {
+     "calls": 0,
+     "failures": 0,
+     "input_tokens": 0,
+     "output_tokens": 0
+    },
+    "passed": true
+   },
+   {
+    "id": "t14",
+    "tags": [
+     "no_budget"
+    ],
+    "input": "Varanasi from Mumbai on 3 Feb for 3 days, 2 people, spiritual trip, jain food",
+    "checks": {
+     "parse.matches_label": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "graph.reaches_approval": {
+      "ok": true,
+      "detail": "AWAITING_APPROVAL"
+     },
+     "graph.no_agent_errors": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "preferences.mode_matches_label": {
+      "ok": true,
+      "detail": "any (want any)"
+     },
+     "transport.honours_requested_mode": {
+      "ok": null,
+      "detail": "no mode requested"
+     },
+     "transport.pick_not_dominated": {
+      "ok": true,
+      "detail": "flight SG-859"
+     },
+     "transport.pick_bookable_now": {
+      "ok": true,
+      "detail": "flight SG-859: AVAILABLE"
+     },
+     "itinerary.produced": {
+      "ok": true,
+      "detail": "3 days"
+     },
+     "itinerary.grounded_in_kb": {
+      "ok": true,
+      "detail": "6/6 places from the Varanasi guide"
+     },
+     "itinerary.text_matches_sources": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.no_repeats": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.fits_pace_hours": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.respects_avoid": {
+      "ok": null,
+      "detail": "nothing to avoid"
+     },
+     "itinerary.covers_interests": {
+      "ok": true,
+      "detail": "2/2 interests covered"
+     },
+     "itinerary.no_empty_days": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.cost_from_sources": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.rain_aware": {
+      "ok": null,
+      "detail": "no rainy days"
+     },
+     "budget.produced": {
+      "ok": true,
+      "detail": "Rs 43,800 (NO_BUDGET)"
+     },
+     "budget.parts_add_up": {
+      "ok": true,
+      "detail": "parts 43,800 vs total 43,800"
+     },
+     "budget.matches_recomputed_total": {
+      "ok": true,
+      "detail": "recomputed 43,800 vs agent 43,800"
+     },
+     "budget.uses_picked_mode": {
+      "ok": true,
+      "detail": "budget counts flight, plan picks flight"
+     },
+     "budget.status_correct": {
+      "ok": true,
+      "detail": "NO_BUDGET, difference Rs 0"
+     },
+     "budget.useful_suggestions": {
+      "ok": null,
+      "detail": "within budget"
+     },
+     "budget.suggestions_close_gap": {
+      "ok": null,
+      "detail": "within budget"
+     },
+     "weather.alerts_complete": {
+      "ok": true,
+      "detail": "kinds ['food', 'safety', 'visa', 'weather']"
+     },
+     "weather.season_matches_climate": {
+      "ok": true,
+      "detail": "rainy season False, rain warning False"
+     },
+     "respond.amounts_kept_verbatim": {
+      "ok": null,
+      "detail": "reply is the deterministic summary (no LLM rewrite)"
+     },
+     "booking.matches_approved_plan": {
+      "ok": true,
+      "detail": "booked SpiceJet SG-859, non-stop + Ginger Godowlia"
+     }
+    },
+    "latency_s": 0.018,
+    "agent_status": {
+     "preferences": "ok",
+     "flights": "ok",
+     "hotels": "ok",
+     "weather": "ok",
+     "transport": "ok",
+     "itinerary": "ok",
+     "budget": "ok"
+    },
+    "mock_agents": [
+     "flights",
+     "hotels",
+     "transport",
+     "weather"
+    ],
+    "planner": "rules",
+    "usage": {
+     "calls": 0,
+     "failures": 0,
+     "input_tokens": 0,
+     "output_tokens": 0
+    },
+    "passed": true
+   },
+   {
+    "id": "t15",
+    "tags": [
+     "hot_season"
+    ],
+    "input": "Delhi to Jaipur on 10 May for 2 days, 2 people, budget 25k, history",
+    "checks": {
+     "parse.matches_label": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "graph.reaches_approval": {
+      "ok": true,
+      "detail": "AWAITING_APPROVAL"
+     },
+     "graph.no_agent_errors": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "preferences.mode_matches_label": {
+      "ok": true,
+      "detail": "any (want any)"
+     },
+     "transport.honours_requested_mode": {
+      "ok": null,
+      "detail": "no mode requested"
+     },
+     "transport.pick_not_dominated": {
+      "ok": true,
+      "detail": "bus ZIN-2477"
+     },
+     "transport.pick_bookable_now": {
+      "ok": true,
+      "detail": "bus ZIN-2477: AVAILABLE 28"
+     },
+     "itinerary.produced": {
+      "ok": true,
+      "detail": "2 days"
+     },
+     "itinerary.grounded_in_kb": {
+      "ok": true,
+      "detail": "4/4 places from the Jaipur guide"
+     },
+     "itinerary.text_matches_sources": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.no_repeats": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.fits_pace_hours": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.respects_avoid": {
+      "ok": null,
+      "detail": "nothing to avoid"
+     },
+     "itinerary.covers_interests": {
+      "ok": true,
+      "detail": "1/1 interests covered"
+     },
+     "itinerary.no_empty_days": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.cost_from_sources": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "itinerary.rain_aware": {
+      "ok": null,
+      "detail": "no rainy days"
+     },
+     "budget.produced": {
+      "ok": true,
+      "detail": "Rs 13,210 (WITHIN_BUDGET)"
+     },
+     "budget.parts_add_up": {
+      "ok": true,
+      "detail": "parts 13,210 vs total 13,210"
+     },
+     "budget.matches_recomputed_total": {
+      "ok": true,
+      "detail": "recomputed 13,210 vs agent 13,210"
+     },
+     "budget.uses_picked_mode": {
+      "ok": true,
+      "detail": "budget counts bus, plan picks bus"
+     },
+     "budget.status_correct": {
+      "ok": true,
+      "detail": "WITHIN_BUDGET, difference Rs 11,790"
+     },
+     "budget.useful_suggestions": {
+      "ok": null,
+      "detail": "within budget"
+     },
+     "budget.suggestions_close_gap": {
+      "ok": null,
+      "detail": "within budget"
+     },
+     "weather.alerts_complete": {
+      "ok": true,
+      "detail": "kinds ['food', 'safety', 'visa', 'weather']"
+     },
+     "weather.season_matches_climate": {
+      "ok": true,
+      "detail": "rainy season False, rain warning False"
+     },
+     "respond.amounts_kept_verbatim": {
+      "ok": null,
+      "detail": "reply is the deterministic summary (no LLM rewrite)"
+     },
+     "booking.matches_approved_plan": {
+      "ok": true,
+      "detail": "booked zingbus Non-AC Sleeper (2+1) (ZIN-2477) + Lemon Tree Old City"
+     }
+    },
+    "latency_s": 0.012,
+    "agent_status": {
+     "preferences": "ok",
+     "flights": "ok",
+     "hotels": "ok",
+     "weather": "ok",
+     "transport": "ok",
+     "itinerary": "ok",
+     "budget": "ok"
+    },
+    "mock_agents": [
+     "flights",
+     "hotels",
+     "transport",
+     "weather"
+    ],
+    "planner": "rules",
+    "usage": {
+     "calls": 0,
+     "failures": 0,
+     "input_tokens": 0,
+     "output_tokens": 0
+    },
+    "passed": true
+   },
+   {
+    "id": "t16",
+    "tags": [
+     "unsupported_city",
+     "direct_request"
+    ],
+    "input": {
+     "origin": "Hyderabad",
+     "destination": "Shimla",
+     "start_date": "2027-01-10",
+     "end_date": "2027-01-12",
+     "travelers": 2,
+     "budget_inr": 40000,
+     "raw_message": "mountains and snow"
+    },
+    "checks": {
+     "graph.no_crash": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "errors_shown_to_user": {
+      "ok": true,
+      "detail": "flights: No flight data for: Shimla. Supported: Goa, Jaipur, Delhi, Mumbai, Hyderabad, Bengaluru, Kochi, Udaipur, Varanasi, Chennai; hotels: No hotel data for Shimla. Supported: Goa, Jaipur, Delhi, Mumbai, Hyderabad, Bengaluru, Kochi, Udaipur, Varanasi, Chennai; weather: No local info for Shimla; transport: No transport data for: Shimla. Supported: Goa, Jaipur, Delhi, Mumbai, Hyderabad, Bengaluru, Kochi, Udaipur, Varanasi, Chennai; itinerary: No destination guide for Shimla"
+     },
+     "approval_blocked_for_broken_plan": {
+      "ok": false,
+      "detail": "status AWAITING_APPROVAL: user can still approve and 'book' this plan"
+     }
+    },
+    "latency_s": 0.008,
+    "agent_status": {
+     "preferences": "ok",
+     "flights": "error",
+     "hotels": "error",
+     "weather": "error",
+     "transport": "error",
+     "itinerary": "error",
+     "budget": "partial"
+    },
+    "mock_agents": [],
+    "planner": "rules",
+    "usage": {
+     "calls": 0,
+     "failures": 0,
+     "input_tokens": 0,
+     "output_tokens": 0
+    },
+    "passed": false
+   },
+   {
+    "id": "t17",
+    "tags": [
+     "same_city",
+     "direct_request"
+    ],
+    "input": {
+     "origin": "Goa",
+     "destination": "Goa",
+     "start_date": "2027-01-10",
+     "end_date": "2027-01-12",
+     "travelers": 2,
+     "budget_inr": 40000,
+     "raw_message": "beaches"
+    },
+    "checks": {
+     "graph.no_crash": {
+      "ok": true,
+      "detail": "ok"
+     },
+     "errors_shown_to_user": {
+      "ok": false,
+      "detail": "no agent reported a problem"
+     },
+     "approval_blocked_for_broken_plan": {
+      "ok": false,
+      "detail": "status AWAITING_APPROVAL: user can still approve and 'book' this plan"
+     }
+    },
+    "latency_s": 0.007,
+    "agent_status": {
+     "preferences": "ok",
+     "flights": "ok",
+     "hotels": "ok",
+     "weather": "ok",
+     "transport": "ok",
+     "itinerary": "ok",
+     "budget": "partial"
+    },
+    "mock_agents": [
+     "hotels",
+     "weather"
+    ],
+    "planner": "rules",
+    "usage": {
+     "calls": 0,
+     "failures": 0,
+     "input_tokens": 0,
+     "output_tokens": 0
+    },
+    "passed": false
+   }
+  ]
+ },
+ "runtime_s": 1.0,
+ "gemini_retries": 0
+}

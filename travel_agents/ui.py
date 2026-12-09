@@ -12,6 +12,7 @@ from __future__ import annotations
 import uuid
 from datetime import date, timedelta
 from html import escape
+from pathlib import Path
 from typing import Any
 
 import gradio as gr
@@ -518,6 +519,9 @@ def build_demo(agent_app) -> gr.Blocks:
 
         gr.HTML('<div class="tas-footer">Flights, trains, buses and hotels use simulated data · Weather from Open-Meteo · '
                 'REST API at <a href="/docs" target="_blank">/docs</a></div>')
+        if report := eval_report_markdown():
+            with gr.Accordion("📊 How well does it work? Eval report (real numbers, failures included)", open=False):
+                gr.Markdown(report)
 
         loading = dict(fn=lambda: render_status("PLANNING"), outputs=status)
         plan_btn.click(**loading).then(
@@ -530,6 +534,18 @@ def build_demo(agent_app) -> gr.Blocks:
         reject_btn.click(lambda t, h: on_decide(t, False, h), [thread, chatbot], [thread, dashboard, status, approval, chatbot])
         reset.click(on_reset, None, [thread, chatbot, dashboard, status, approval])
     return demo
+
+
+EVAL_REPORTS = Path(__file__).resolve().parent.parent / "evals" / "reports"
+
+
+def eval_report_markdown() -> str | None:
+    """The latest committed eval report (Gemini run if there is one, else offline), for the demo."""
+    for name in ("gemini.md", "offline.md"):
+        path = EVAL_REPORTS / name
+        if path.exists():
+            return path.read_text(encoding="utf-8")
+    return None
 
 
 def _request_from_state(agent_app, thread: str) -> dict | None:

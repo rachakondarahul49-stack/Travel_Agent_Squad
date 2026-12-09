@@ -44,6 +44,11 @@ Try it in the Chat tab: *"Plan a relaxed veg trip from Hyderabad to Goa on 10 Ja
 | Budget | Full cost incl. food and local travel, over/under status, concrete savings (e.g. "take the train instead") | Other agents' results |
 | Orchestrator | Parses free-text chat, asks for missing details, runs the graph, waits for approval before booking the chosen flight, train or bus | All of the above |
 
+## Evals
+`python -m evals --offline` (or `python -m evals` with a Gemini key) scores chat parsing, preferences, RAG retrieval and
+17 end-to-end trips, with an LLM judge when Gemini is available. Real numbers, failures included:
+[evals/reports/offline.md](evals/reports/offline.md). How it works: [evals/README.md](evals/README.md).
+
 Supported cities: Goa, Jaipur, Delhi, Mumbai, Hyderabad, Bengaluru, Kochi, Udaipur, Varanasi, Chennai
 (add more in `travel_agents/data/destinations.py`). See [CONTRIBUTING.md](CONTRIBUTING.md) to change an agent.
 Architecture and how it maps to the deployment guide: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
