@@ -44,3 +44,4 @@ Try it in the Chat tab: *"Plan a relaxed veg trip from Hyderabad to Goa on 10 Ja
 Supported cities: Goa, Jaipur, Delhi, Mumbai, Hyderabad, Bengaluru, Kochi, Udaipur, Varanasi, Chennai
 (add more in `travel_agents/data/destinations.py`). See [CONTRIBUTING.md](CONTRIBUTING.md) to change an agent.
 Architecture and how it maps to the deployment guide: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+New to the code? Start with your agent's guide in [docs/onboarding](docs/onboarding/README.md).
