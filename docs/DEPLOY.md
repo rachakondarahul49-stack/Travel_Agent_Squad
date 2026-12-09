@@ -41,8 +41,8 @@ Then click **New variable** (not secret) for: `GEMINI_EMBED_MODEL` = `gemini-emb
 ## 4. Give GitHub the token
 1. Open https://github.com/rachakondarahul49-stack/Travel_Agent_Squad/settings/secrets/actions
 2. **New repository secret** → Name `HF_TOKEN`, Secret: paste the token → **Add secret**.
-3. Click the **Variables** tab → **New repository variable** → Name `HF_SPACE`,
-   Value `<your-hf-username>/travel-tutor` (e.g. `rahul123/travel-tutor`) → **Add variable**.
+3. Only if your Space is not `rahulsunny6/travel-tutor`: click the **Variables** tab → **New repository variable**
+   → Name `HF_SPACE`, Value `<your-hf-username>/<space-name>` → **Add variable**.
 
 ## 5. Deploy
 1. Open https://github.com/rachakondarahul49-stack/Travel_Agent_Squad/actions/workflows/deploy-space.yml
