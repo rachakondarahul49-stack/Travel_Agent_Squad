@@ -12,6 +12,25 @@ log = logging.getLogger(__name__)
 
 DEFAULT_MODEL = "gemini-3.5-flash-lite"
 
+# Running totals of Gemini usage, read by the eval suite (evals/) to report
+# calls, tokens and cost per trip. reset_usage() starts a new count.
+USAGE = {"calls": 0, "failures": 0, "input_tokens": 0, "output_tokens": 0}
+
+
+def reset_usage() -> dict:
+    """Zero the counters and return what they held."""
+    old = dict(USAGE)
+    for k in USAGE:
+        USAGE[k] = 0
+    return old
+
+
+def _record(resp) -> None:
+    USAGE["calls"] += 1
+    meta = getattr(resp, "usage_metadata", None)
+    USAGE["input_tokens"] += getattr(meta, "prompt_token_count", 0) or 0
+    USAGE["output_tokens"] += (getattr(meta, "candidates_token_count", 0) or 0) + (getattr(meta, "thoughts_token_count", 0) or 0)
+
 
 def model_name() -> str:
     return os.getenv("GEMINI_MODEL", DEFAULT_MODEL)
@@ -34,8 +53,10 @@ def generate(prompt: str, system: str | None = None, max_output_tokens: int = 80
                 max_output_tokens=max_output_tokens,
             ),
         )
+        _record(resp)
         return resp.text
     except Exception as exc:  # network, quota, safety block...
+        USAGE["failures"] += 1
         log.warning("Gemini call failed, using fallback: %s", exc)
         return None
 
@@ -65,8 +86,10 @@ def generate_json(prompt: str, schema, system: str | None = None, max_output_tok
                 response_schema=schema,
             ),
         )
+        _record(resp)
         return TypeAdapter(schema).validate_json(resp.text)
     except Exception as exc:
+        USAGE["failures"] += 1
         log.warning("Gemini JSON call failed, using fallback: %s", exc)
         return None
 
