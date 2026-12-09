@@ -13,6 +13,18 @@ from pydantic import BaseModel
 
 load_dotenv()
 
+# Free Hugging Face Gradio Spaces now run only on "ZeroGPU" hardware, which refuses to
+# start an app that has no @spaces.GPU function. Travel Tutor needs no GPU (Gemini runs
+# in Google's cloud), so this function is never called. `spaces` exists only on Spaces.
+try:
+    import spaces
+
+    @spaces.GPU
+    def _zerogpu_placeholder() -> None:
+        """Never called; only lets the app start on ZeroGPU hardware."""
+except ImportError:
+    pass
+
 from travel_agents.auth import Auth, AuthMiddleware, add_auth_routes, scoped  # noqa: E402
 from travel_agents.contracts import TripRequest  # noqa: E402
 from travel_agents.graph import get_app  # noqa: E402
