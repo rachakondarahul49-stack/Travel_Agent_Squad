@@ -76,3 +76,43 @@ def test_chat_by_train_plans_and_books_a_train(app):
     assert "Train:" in out["answer"]
     booked = chat(app, "c3", "approve")
     assert booked["status"] == "BOOKED" and booked["booking"]["mode"] == "train"
+
+
+def test_pick_switches_mode_updates_budget_and_still_needs_approval(app, request_goa):
+    from travel_agents.service import pick
+
+    out = plan(app, "p1", request_goa)
+    options = out["results"]["transport"]["data"]
+    other = next(o for o in options if o["mode"] != options[0]["mode"])
+    switched = pick(app, "p1", other["service_no"])
+    assert switched["status"] == "AWAITING_APPROVAL"  # picking never books
+    top = switched["results"]["transport"]["data"][0]
+    assert top["service_no"] == other["service_no"] and "Your pick" in top["highlights"]
+    assert len(switched["results"]["transport"]["data"]) == len(options)  # nothing lost, only reordered
+    b = switched["results"]["budget"]["data"]
+    assert b["transport_mode"] == other["mode"] and b["flight_inr"] == other["price_inr"] * 2 * request_goa.travelers
+    assert other["service_no"] in switched["answer"]
+    booking = decide(app, "p1", approved=True)["booking"]
+    assert booking["mode"] == other["mode"] and other["service_no"] in booking["travel"]
+
+
+def test_pick_back_to_recommended_clears_your_pick(app, request_goa):
+    from travel_agents.service import pick
+
+    options = plan(app, "p2", request_goa)["results"]["transport"]["data"]
+    pick(app, "p2", options[1]["service_no"])
+    back = pick(app, "p2", options[0]["service_no"])["results"]["transport"]["data"]
+    assert back[0]["service_no"] == options[0]["service_no"]
+    assert not any("Your pick" in o["highlights"] for o in back)
+
+
+def test_pick_rejects_unknown_option_and_finished_plans(app, request_goa):
+    from travel_agents.service import pick
+
+    plan(app, "p3", request_goa)
+    with pytest.raises(ValueError):
+        pick(app, "p3", "NOPE-1")
+    first = app.get_state({"configurable": {"thread_id": "p3"}}).values["results"]["transport"]
+    decide(app, "p3", approved=True)
+    with pytest.raises(ValueError):
+        pick(app, "p3", AgentResult.model_validate(first).data[0]["service_no"])

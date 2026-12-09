@@ -13,7 +13,7 @@ load_dotenv()
 
 from travel_agents.contracts import TripRequest  # noqa: E402
 from travel_agents.graph import get_app  # noqa: E402
-from travel_agents.service import chat, decide, plan  # noqa: E402
+from travel_agents.service import chat, decide, pick, plan  # noqa: E402
 from travel_agents.ui import CSS, FORCE_LIGHT, THEME, build_demo  # noqa: E402
 
 agent_app = get_app()
@@ -28,6 +28,11 @@ class PlanRequest(BaseModel):
 class ChatRequest(BaseModel):
     thread_id: str
     message: str
+
+
+class PickRequest(BaseModel):
+    thread_id: str
+    service_no: str  # flight number, train number or bus service code from the plan's transport results
 
 
 class ApprovalRequest(BaseModel):
@@ -45,6 +50,16 @@ def chat_endpoint(body: ChatRequest):
     """Free text in, e.g. "Hyderabad to Goa on 10 Jan for 3 days, 2 people, budget 40k".
     Returns NEEDS_INFO with a question, AWAITING_APPROVAL with the plan, or the booking result."""
     return chat(agent_app, body.thread_id, body.message)
+
+
+@api.post("/pick")
+def pick_endpoint(body: PickRequest):
+    """Switch a plan that is waiting for approval to another flight, train or bus.
+    The budget and summary are updated; the plan still needs /approve."""
+    try:
+        return pick(agent_app, body.thread_id, body.service_no)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
 
 
 @api.post("/approve")

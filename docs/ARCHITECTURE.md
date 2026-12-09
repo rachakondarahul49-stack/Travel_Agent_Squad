@@ -39,6 +39,10 @@ services leave the evening before so you arrive on day 1. If the user asks for a
 that mode goes first and the others stay for comparison. The first option is the pick: the budget
 agent counts it (`BudgetReport.transport_mode`) and `book` books it.
 
+While a plan waits for approval, the user can switch to any other option with the **Pick** buttons in the
+dashboard (or `POST /pick` with its `service_no`). `service.pick` moves that option to the top, reruns the
+budget, rewrites the summary and saves it as the `respond` step, so the graph still pauses before `book`.
+
 ## How it maps to the deployment guide
 
 | Guide (incident agent) | Travel Tutor |

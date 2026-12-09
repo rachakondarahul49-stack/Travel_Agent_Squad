@@ -18,7 +18,7 @@ import gradio as gr
 
 from travel_agents.contracts import TripRequest
 from travel_agents.data.destinations import CITIES
-from travel_agents.service import chat, decide, plan
+from travel_agents.service import chat, decide, pick, plan
 
 EXAMPLES = [
     "Plan a relaxed veg trip from Hyderabad to Goa on 10 Jan for 3 days, 2 people, budget 40k",
@@ -163,13 +163,26 @@ def _short_date(stamp: str) -> str:
     return f"{date.fromisoformat(stamp[:10]):%a %d %b}"
 
 
-def _transport(options: list[dict] | None, travelers: int) -> str:
+PICK_JS = ("const i=document.querySelector('#tas-pick-input textarea, #tas-pick-input input');"
+           "i.value=this.dataset.pick;i.dispatchEvent(new Event('input',{bubbles:true}));"
+           "setTimeout(()=>document.querySelector('#tas-pick-btn').click(),80);")
+
+
+def _pick_button(o: dict) -> str:
+    """A button that switches the plan to this option (handled by the hidden pick trigger in build_demo)."""
+    code = "".join(c for c in str(o.get("service_no", "")) if c.isalnum() or c == "-")
+    return (f'<button type="button" class="tas-pick" data-pick="{_e(code)}" onclick="{PICK_JS}" '
+            f'title="Plan with this option instead">Pick</button>')
+
+
+def _transport(options: list[dict] | None, travelers: int, pickable: bool = False) -> str:
     """Best way to travel (flight, train or bus) plus a side-by-side comparison of the modes."""
     if not options:
         return render_message("Getting there", "No flights, trains or buses were found for this route.", "bad")
     best = options[0]
     label, icon = MODE_LABELS.get(best["mode"], ("Travel", "🧭"))
-    notes = [h for h in best.get("highlights") or [] if h != "Recommended"]
+    user_pick = "Your pick" in (best.get("highlights") or [])
+    notes = [h for h in best.get("highlights") or [] if h not in ("Recommended", "Your pick")]
     avail = best.get("availability") or ""
     chip = ""
     if best["mode"] == "train" and avail:
@@ -179,9 +192,11 @@ def _transport(options: list[dict] | None, travelers: int) -> str:
     for o in options:
         picks.setdefault(o["mode"], o)
     rows = "".join(
-        f'<tr class="{"tas-picked" if o is best else ""}"><td>{MODE_LABELS[m][1]} {MODE_LABELS[m][0]}</td>'
+        f'<tr class="{"tas-picked" if o is best else ""}"><td>{MODE_LABELS[m][1]} {MODE_LABELS[m][0]}'
+        f'{"<small>★ Recommended</small>" if user_pick and "Recommended" in (o.get("highlights") or []) else ""}</td>'
         f'<td>{_duration(o["duration_min"])}</td><td>{_duration(o["door_to_door_min"])}</td>'
-        f'<td><b>{_inr(o["price_inr"])}</b></td><td>{"✓ Pick" if o is best else ""}</td></tr>'
+        f'<td><b>{_inr(o["price_inr"])}</b></td>'
+        f'<td>{"✓ Picked" if o is best else _pick_button(o) if pickable else ""}</td></tr>'
         for m, o in picks.items() if m in MODE_LABELS
     )
     compare = ""
@@ -191,12 +206,12 @@ def _transport(options: list[dict] | None, travelers: int) -> str:
     alts = "".join(
         f'<li><span>{MODE_LABELS.get(o["mode"], ("", "•"))[1]} {_option_title(o)}</span>'
         f'<span>{_e(_short_date(o["depart"]))} {_e(o["depart"][11:])} · {_duration(o["duration_min"])}</span>'
-        f'<b>{_inr(o["price_inr"])}</b></li>'
+        f'<b>{_inr(o["price_inr"])}</b>{_pick_button(o) if pickable else ""}</li>'
         for o in options[1:7]
     )
     return f"""
 <div class="tas-card">
-  <div class="tas-card-head"><span>{icon} {label}</span><span class="tas-pill">Best pick</span></div>
+  <div class="tas-card-head"><span>{icon} {label}</span><span class="tas-pill">{"Your pick" if user_pick else "Best pick"}</span></div>
   <div class="tas-big">{_option_title(best)}</div>
   <div class="tas-muted">{_option_detail(best)}{chip}</div>
   <div class="tas-times">
@@ -318,7 +333,8 @@ def render_plan(out: dict, request: dict | None = None) -> str:
         nights = max((date.fromisoformat(str(req["end_date"])) - date.fromisoformat(str(req["start_date"]))).days, 1)
     travelers = int(req.get("travelers") or 1)
     options = _data(results, "transport")
-    getting_there = _transport(options, travelers) if options or "transport" in results else _flights(flights, travelers)
+    pickable = out.get("status") == "AWAITING_APPROVAL"
+    getting_there = _transport(options, travelers, pickable) if options or "transport" in results else _flights(flights, travelers)
     html.append(f'<div class="tas-grid">{getting_there}{_hotels(hotels, nights)}</div>')
     html.append(_itinerary(_data(results, "itinerary")))
     html.append(_alerts(_data(results, "weather")))
@@ -415,6 +431,20 @@ def build_demo(agent_app) -> gr.Blocks:
             panel = render_plan(out, req)
         return "", history, thread, panel, render_status(status), _approval_visible(status)
 
+    def on_pick(thread, service_no, history):
+        try:
+            out = pick(agent_app, thread, (service_no or "").strip())
+        except ValueError as exc:
+            return render_message("Could not switch", str(exc), "bad"), gr.update(), gr.update(), history
+        req = _request_from_state(agent_app, thread)
+        best = (_data(out["results"], "transport") or [{}])[0]
+        label = MODE_LABELS.get(best.get("mode"), ("travel option", ""))[0].lower()
+        b = _data(out["results"], "budget") or {}
+        note = (f"Switched to the {label} {best.get('service_no', '')}. "
+                f"New estimated total: **{_inr(b.get('total_inr'))}**. Approve when you're happy.")
+        history = (history or []) + [{"role": "assistant", "content": note}]
+        return render_plan(out, req), render_status(out["status"]), _approval_visible(out["status"]), history
+
     def on_decide(thread, approved, history):
         try:
             out = decide(agent_app, thread, approved)
@@ -481,6 +511,10 @@ def build_demo(agent_app) -> gr.Blocks:
                         reject_btn = gr.Button("✖ Reject", variant="stop")
 
                 dashboard = gr.HTML(render_empty())
+                # Hidden bridge for the Pick buttons inside the dashboard HTML.
+                pick_input = gr.Textbox(elem_id="tas-pick-input", elem_classes="tas-hidden", show_label=False,
+                                        container=False)
+                pick_btn = gr.Button("pick", elem_id="tas-pick-btn", elem_classes="tas-hidden")
 
         gr.HTML('<div class="tas-footer">Flights, trains, buses and hotels use simulated data · Weather from Open-Meteo · '
                 'REST API at <a href="/docs" target="_blank">/docs</a></div>')
@@ -491,6 +525,7 @@ def build_demo(agent_app) -> gr.Blocks:
         for trigger in (box.submit, send.click):
             trigger(**loading).then(on_chat, [box, chatbot, thread, dashboard],
                                     [box, chatbot, thread, dashboard, status, approval])
+        pick_btn.click(**loading).then(on_pick, [thread, pick_input, chatbot], [dashboard, status, approval, chatbot])
         approve_btn.click(lambda t, h: on_decide(t, True, h), [thread, chatbot], [thread, dashboard, status, approval, chatbot])
         reject_btn.click(lambda t, h: on_decide(t, False, h), [thread, chatbot], [thread, dashboard, status, approval, chatbot])
         reset.click(on_reset, None, [thread, chatbot, dashboard, status, approval])
@@ -552,11 +587,17 @@ CSS = """
 .tas-times > div:not(.tas-line) { display:flex; flex-direction:column; } .tas-times b { font-size:20px; }
 .tas-line { flex:1; text-align:center; font-size:12px; color:#64748b; border-bottom:2px solid #e2e8f0; padding-bottom:4px; }
 .tas-price { font-size:22px; font-weight:800; color:#4338ca; margin-top:10px; }
+.tas-hidden { display:none !important; }
+.tas-pick { border:1px solid #a5b4fc; background:#fff; color:#4338ca; font-weight:700; font-size:12px; padding:3px 12px;
+  border-radius:999px; cursor:pointer; margin-left:8px; } .tas-pick:hover { background:#4f46e5; color:#fff; }
+.tas-list li { align-items:center; }
 .tas-chip { display:inline-block; margin-left:8px; padding:1px 8px; border-radius:999px; font-size:11.5px; font-weight:700; }
 .tas-why { margin:10px 0 0; padding-left:18px; font-size:13px; color:#334155; } .tas-why li { margin:2px 0; }
-.tas-compare { width:100%; border-collapse:collapse; margin-top:12px; font-size:13px; }
-.tas-compare th { text-align:left; font-weight:600; color:#64748b; font-size:11.5px; padding:4px 6px; border-bottom:1px solid #e2e8f0; }
-.tas-compare td { padding:6px; border-bottom:1px solid #f1f5f9; } .tas-compare tr.tas-picked td { background:#eef2ff; }
+.tas-compare { width:100%; border-collapse:collapse !important; border:none !important; margin-top:12px; font-size:13px; }
+.tas-compare th, .tas-compare td { border:none !important; white-space:nowrap; background:transparent; }
+.tas-compare th { text-align:left; font-weight:600; color:#64748b; font-size:11.5px; padding:4px 6px; border-bottom:1px solid #e2e8f0 !important; }
+.tas-compare td { padding:6px; border-bottom:1px solid #f1f5f9 !important; }
+.tas-compare td small { display:block; font-size:10.5px; color:#059669; font-weight:600; } .tas-compare tr.tas-picked td { background:#eef2ff; }
 .tas-compare td:last-child { color:#4338ca; font-weight:700; font-size:12px; }
 .tas-stars { color:#f59e0b; letter-spacing:1px; }
 .tas-card details { margin-top:12px; font-size:13.5px; } .tas-card summary { cursor:pointer; color:#4f46e5; font-weight:600; }
