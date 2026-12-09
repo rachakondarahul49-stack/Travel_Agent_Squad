@@ -7,9 +7,11 @@ from travel_agents.contracts import TripRequest
 
 @pytest.fixture(autouse=True)
 def offline(monkeypatch):
-    """Tests never call Gemini or Postgres."""
+    """Tests never call Gemini, Postgres or the internet."""
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setattr("travel_agents.util.http_get_json", lambda *a, **k: None)
+    monkeypatch.setattr("travel_agents.agents.weather.http_get_json", lambda *a, **k: None)
 
 
 @pytest.fixture

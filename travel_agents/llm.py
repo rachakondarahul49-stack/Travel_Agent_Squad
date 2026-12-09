@@ -38,3 +38,38 @@ def generate(prompt: str, system: str | None = None, max_output_tokens: int = 80
     except Exception as exc:  # network, quota, safety block...
         log.warning("Gemini call failed, using fallback: %s", exc)
         return None
+
+
+def generate_json(prompt: str, schema, system: str | None = None, max_output_tokens: int = 2000):
+    """Ask Gemini for JSON matching ``schema`` (a pydantic model or list[...]).
+
+    Returns the validated object, or None when there is no key, the call
+    fails, or the answer does not match the schema.
+    """
+    if not os.getenv("GEMINI_API_KEY"):
+        return None
+    try:
+        from google import genai
+        from google.genai import types
+        from pydantic import TypeAdapter
+
+        client = genai.Client()
+        resp = client.models.generate_content(
+            model=model_name(),
+            contents=prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=system,
+                temperature=0.2,
+                max_output_tokens=max_output_tokens,
+                response_mime_type="application/json",
+                response_schema=schema,
+            ),
+        )
+        return TypeAdapter(schema).validate_json(resp.text)
+    except Exception as exc:
+        log.warning("Gemini JSON call failed, using fallback: %s", exc)
+        return None
+
+
+def has_key() -> bool:
+    return bool(os.getenv("GEMINI_API_KEY"))

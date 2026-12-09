@@ -52,10 +52,13 @@ class TripRequest(BaseModel):
 # Per-agent outputs (the shape of AgentResult.data)
 # --------------------------------------------------------------------------
 class Preferences(BaseModel):  # agent: preferences (Jayasree)
-    food: str | None = Field(default=None, examples=["veg"])
-    hotel_class: str = Field(default="mid", examples=["budget", "mid", "luxury"])
-    pace: str = Field(default="moderate", examples=["relaxed", "moderate", "packed"])
-    interests: list[str] = Field(default_factory=list, examples=[["beaches", "food"]])
+    # No `examples=` here: Gemini's response_schema does not accept them.
+    food: str | None = Field(default=None, description="veg, non-veg, jain, or null")
+    hotel_class: str = Field(default="mid", description="budget, mid or luxury")
+    pace: str = Field(default="moderate", description="relaxed, moderate or packed")
+    interests: list[str] = Field(default_factory=list, description="interest tags, e.g. beach, food")
+    nonstop_only: bool = False
+    avoid: list[str] = Field(default_factory=list, description="interest tags to skip")
 
 
 class FlightOption(BaseModel):  # agent: flights (Sathwika)
@@ -65,6 +68,7 @@ class FlightOption(BaseModel):  # agent: flights (Sathwika)
     arrive: str
     price_inr: float
     stops: int = 0
+    duration_min: int = 0
 
 
 class HotelOption(BaseModel):  # agent: hotels (Sumegha Reddy)
@@ -83,14 +87,17 @@ class DayPlan(BaseModel):  # agent: itinerary (Sanjana)
 
 
 class Alert(BaseModel):  # agent: weather (Bhavya)
-    kind: str = Field(examples=["weather", "visa", "safety"])
+    kind: str = Field(examples=["weather", "visa", "safety", "food"])
     message: str
+    day: date | None = Field(default=None, description="Set when the alert is about one specific date")
+    severity: str = Field(default="info", examples=["info", "warning"])
 
 
 class BudgetReport(BaseModel):  # agent: budget (Sriharsha)
     flight_inr: float
     hotel_inr: float
     activities_inr: float
+    food_transport_inr: float = 0
     total_inr: float
     budget_inr: float | None
     status: str = Field(examples=["WITHIN_BUDGET", "OVER_BUDGET", "NO_BUDGET"])

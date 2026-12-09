@@ -38,3 +38,21 @@ def test_broken_agent_does_not_crash(app, request_goa, monkeypatch):
     out = plan(get_app(make_checkpointer()), "t4", request_goa)
     assert out["results"]["weather"]["status"] == "error"
     assert out["status"] == "AWAITING_APPROVAL"
+
+
+def test_chat_asks_then_plans_then_books(app):
+    from travel_agents.service import chat
+
+    out = chat(app, "c1", "Relaxed veg trip to Goa, love beaches, 2 people, budget 40k")
+    assert out["status"] == "NEEDS_INFO" and set(out["missing"]) == {"origin", "start_date"}
+    out = chat(app, "c1", "from Hyderabad on 10 Jan for 3 days")
+    assert out["status"] == "AWAITING_APPROVAL"
+    assert out["results"]["preferences"]["data"]["food"] == "veg"  # said in the first turn
+    assert chat(app, "c1", "approve")["status"] == "BOOKED"
+
+
+def test_chat_reject(app):
+    from travel_agents.service import chat
+
+    chat(app, "c2", "Delhi to Jaipur 2027-01-20 for 2 days")
+    assert chat(app, "c2", "reject")["status"] == "REJECTED"

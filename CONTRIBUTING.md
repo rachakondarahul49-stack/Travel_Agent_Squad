@@ -13,7 +13,7 @@ pytest -q                   # everything should pass before you change anything
 1. Your code lives in `travel_agents/agents/<your_agent>.py`. Your issue number is at the top of the file.
 2. Keep the signature `run(state: TripState) -> AgentResult` and return the output model listed in
    `travel_agents/contracts.py` (`OUTPUT_TYPES`). The orchestrator relies on it.
-3. Replace the `# MOCK` block with real logic step by step. Set `is_mock=False` when you return real data.
+3. Set `is_mock=True` whenever you return simulated data (flights and hotels do today).
 4. Read other agents' results only with `state.data("<agent>")`. Never call another agent directly.
 5. Call Gemini only through `travel_agents.llm.generate(...)`. It returns `None` when there is no key,
    so always have a fallback.

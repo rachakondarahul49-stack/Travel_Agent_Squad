@@ -15,7 +15,7 @@ load_dotenv()
 
 from travel_agents.contracts import TripRequest  # noqa: E402
 from travel_agents.graph import get_app  # noqa: E402
-from travel_agents.service import decide, plan  # noqa: E402
+from travel_agents.service import chat, decide, plan  # noqa: E402
 
 agent_app = get_app()
 api = FastAPI(title="Travel Agent Squad API")
@@ -26,6 +26,11 @@ class PlanRequest(BaseModel):
     trip: TripRequest
 
 
+class ChatRequest(BaseModel):
+    thread_id: str
+    message: str
+
+
 class ApprovalRequest(BaseModel):
     thread_id: str
     approved: bool
@@ -34,6 +39,13 @@ class ApprovalRequest(BaseModel):
 @api.post("/plan")
 def plan_endpoint(body: PlanRequest):
     return plan(agent_app, body.thread_id, body.trip)
+
+
+@api.post("/chat")
+def chat_endpoint(body: ChatRequest):
+    """Free text in, e.g. "Hyderabad to Goa on 10 Jan for 3 days, 2 people, budget 40k".
+    Returns NEEDS_INFO with a question, AWAITING_APPROVAL with the plan, or the booking result."""
+    return chat(agent_app, body.thread_id, body.message)
 
 
 @api.post("/approve")
@@ -64,9 +76,23 @@ def ui_decide(thread_id, approved):
     return f"```\n{out}\n```", out["status"]
 
 
+def ui_chat(message, history, thread_id):
+    out = chat(agent_app, (thread_id or "chat-001").strip(), message)
+    if "answer" in out:
+        return out["answer"]
+    return f"Booking {out['status'].lower()}: {out.get('booking') or ''}"
+
+
 with gr.Blocks(title="Travel Agent Squad") as demo:
     gr.Markdown("# Travel Agent Squad\nPlans your trip with 6 agents and waits for your approval before booking.")
-    with gr.Row():
+    with gr.Tab("Chat"):
+        chat_thread = gr.Textbox(label="Thread ID", value="chat-001")
+        gr.ChatInterface(
+            ui_chat,
+            additional_inputs=[chat_thread],
+            examples=[["Plan a relaxed veg trip from Hyderabad to Goa on 10 Jan for 3 days, 2 people, budget 40k", "chat-001"]],
+        )
+    with gr.Tab("Form"), gr.Row():
         with gr.Column():
             thread = gr.Textbox(label="Thread ID", value="trip-001")
             origin = gr.Textbox(label="From", value="Hyderabad")
