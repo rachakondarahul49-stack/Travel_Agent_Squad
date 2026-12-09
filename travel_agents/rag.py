@@ -20,8 +20,15 @@ from travel_agents.data.destinations import CITIES
 
 log = logging.getLogger(__name__)
 
-EMBED_MODEL = os.getenv("GEMINI_EMBED_MODEL", "gemini-embedding-2-preview")
+# Tried in order; set GEMINI_EMBED_MODEL in .env to put your own first.
+DEFAULT_EMBED_MODELS = ("gemini-embedding-2", "gemini-embedding-001")
 EMBED_DIM = 768
+EMBED_BATCH = 50
+
+
+def embed_models() -> list[str]:
+    custom = os.getenv("GEMINI_EMBED_MODEL", "").strip()
+    return list(dict.fromkeys([m for m in (custom, *DEFAULT_EMBED_MODELS) if m]))
 
 
 @dataclass(frozen=True)
@@ -71,15 +78,26 @@ class LocalRetriever:
 
 
 def embed(texts: list[str], task_type: str) -> list[list[float]]:
+    """Embed texts, falling back to the next model if one is not available (404)."""
     from google import genai
-    from google.genai import types
+    from google.genai import errors, types
 
     client = genai.Client()
-    resp = client.models.embed_content(
-        model=EMBED_MODEL, contents=texts,
-        config=types.EmbedContentConfig(task_type=task_type, output_dimensionality=EMBED_DIM),
-    )
-    return [e.values for e in resp.embeddings]
+    config = types.EmbedContentConfig(task_type=task_type, output_dimensionality=EMBED_DIM)
+    last_exc: Exception | None = None
+    for model in embed_models():
+        try:
+            out: list[list[float]] = []
+            for i in range(0, len(texts), EMBED_BATCH):
+                resp = client.models.embed_content(model=model, contents=texts[i:i + EMBED_BATCH], config=config)
+                out += [e.values for e in resp.embeddings]
+            return out
+        except errors.ClientError as exc:
+            if exc.code != 404:
+                raise
+            log.warning("Embedding model %s not available, trying the next one", model)
+            last_exc = exc
+    raise RuntimeError(f"No embedding model available (tried {embed_models()})") from last_exc
 
 
 def _vec(v: list[float]) -> str:
