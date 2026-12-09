@@ -1,1 +1,1 @@
-"""Travel Agent Squad: a multi-agent travel planner."""
+"""Travel Tutor: a multi-agent travel planner."""

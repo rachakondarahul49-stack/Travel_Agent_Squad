@@ -350,12 +350,12 @@ def build_demo(agent_app) -> gr.Blocks:
     def on_reset():
         return _new_thread("chat"), [], render_empty(), render_status("READY"), _approval_visible("READY")
 
-    with gr.Blocks(title="Travel Agent Squad · AI trip planner") as demo:
+    with gr.Blocks(title="Travel Tutor · AI trip planner") as demo:
         thread = gr.State("")
         gr.HTML("""
 <div class="tas-header">
   <div>
-    <div class="tas-brand">🧳 Travel Agent Squad</div>
+    <div class="tas-brand">🧳 Travel Tutor</div>
     <p>Six AI agents plan your flights, hotel, weather checks, day-by-day itinerary and budget.
        Nothing is booked until <b>you</b> approve it.</p>
   </div>
