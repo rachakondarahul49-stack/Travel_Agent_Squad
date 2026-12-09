@@ -3,7 +3,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from travel_agents.agents import REGISTRY, budget, flights, hotels, itinerary, preferences, weather
+from travel_agents.agents import REGISTRY, budget, flights, hotels, itinerary, preferences, transport, weather
 from travel_agents.contracts import AgentResult, Alert, Preferences, TripState
 from travel_agents.contracts import OUTPUT_TYPES
 from pydantic import TypeAdapter
@@ -11,7 +11,7 @@ from pydantic import TypeAdapter
 
 def run_all(req, prefs=None):
     s = TripState(request=req, preferences=prefs or preferences.run(TripState(request=req)).data)
-    for mod in (flights, hotels, weather, itinerary, budget):
+    for mod in (flights, transport, hotels, weather, itinerary, budget):
         s.results[mod.NAME] = mod.run(s)
     return s
 
@@ -24,7 +24,7 @@ def test_agent_follows_contract(name, request_goa):
     TypeAdapter(OUTPUT_TYPES[name]).validate_python(result.data)
 
 
-@pytest.mark.parametrize("name", ["flights", "hotels", "weather", "itinerary"])
+@pytest.mark.parametrize("name", ["flights", "transport", "hotels", "weather", "itinerary"])
 def test_unknown_city_is_an_error_not_a_crash(name, request_goa):
     req = request_goa.model_copy(update={"destination": "Atlantis"})
     r = REGISTRY[name](TripState(request=req))

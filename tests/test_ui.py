@@ -52,3 +52,24 @@ def test_status_and_empty_states():
 
 def test_demo_builds():
     assert build_demo(get_app()) is not None
+
+
+def test_dashboard_compares_travel_modes(planned):
+    _, out, req = planned
+    html = render_plan(out, req)
+    assert "Best by mode" in html and "Door to door" in html and "Other ways to travel" in html
+    assert "✓ Pick" in html and "🚆" in html and "🚌" in html
+
+
+def test_booking_card_shows_train():
+    html = render_booking({"status": "BOOKED", "booking": {"reference": "TAS-1", "mode": "train",
+                                                           "travel": "12345 Hyderabad–Goa Express, 3A", "hotel": "X"}})
+    assert "🚆 Train" in html and "12345 Hyderabad–Goa Express" in html
+
+
+def test_old_flight_only_results_still_render():
+    out = {"results": {"flights": {"status": "ok", "data": [
+        {"airline": "IndiGo", "flight_no": "6E-1", "depart": "2027-01-10 08:00", "arrive": "2027-01-10 09:15",
+         "price_inr": 4000, "stops": 0, "duration_min": 75}]}}}
+    assert "6E-1" in render_plan(out)
+    assert "6E-1" in render_booking({"status": "BOOKED", "booking": {"flight": "6E-1"}})

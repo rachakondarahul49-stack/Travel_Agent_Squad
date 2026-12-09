@@ -4,12 +4,13 @@
 Your original `budget_estimator/` folder is still in the repo; the agent reuses its rules.
 
 ## What it does today
-1. Takes the chosen flight (`flights[0]`, round trip × travellers), hotel (`hotels[0]`,
+1. Takes the chosen way to travel (`transport[0]`, a flight, train or bus, round trip ×
+   travellers; `flights[0]` if the transport agent did not run), hotel (`hotels[0]`,
    nights × rooms, one room per 2 people), itinerary costs × travellers, plus food (by hotel
    class) and local transport per day.
 2. `calculate_total()` and `estimate_budget()` follow your `budget_estimator` logic:
    `OVER_BUDGET` / `WITHIN_BUDGET` with the difference, or `NO_BUDGET`.
-3. When over budget, suggests concrete swaps with the money saved (cheaper flight, cheaper
+3. When over budget, suggests concrete swaps with the money saved (cheaper flight, train or bus, cheaper
    hotel, trimming the most expensive day).
 
 ## Where it fits

@@ -13,9 +13,10 @@
 4. Returns `list[FlightOption]`, best first, with `is_mock=True`.
 
 ## Where it fits
-Runs in parallel with hotels and weather, right after preferences. The **budget** agent uses
-`flights[0]` as the chosen flight and cheaper options for savings tips; the **orchestrator**
-shows `flights[0]` in the reply and books it after approval.
+Runs in parallel with hotels and weather, right after preferences. The **transport** agent puts
+your flights next to trains and buses and picks the best way to travel; when a flight wins, the
+**budget** agent counts it and the **orchestrator** books it after approval. Keep `rank()`
+sensible: your top flights are what the train and bus options are compared against.
 
 ## Improvements you can own (pick one or more)
 1. **Return flights.** Today the budget assumes the return costs the same as the outbound.

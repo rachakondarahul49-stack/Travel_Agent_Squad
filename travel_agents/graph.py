@@ -1,7 +1,10 @@
 """Orchestrator: wires the agents into a LangGraph workflow.
 
-    START -> preferences -> (flights | hotels | weather, in parallel)
+    START -> preferences -> (flights -> transport | hotels | weather, in parallel)
           -> itinerary -> budget -> respond -> [HUMAN APPROVAL] -> book -> END
+
+* ``transport`` compares the flights with trains and buses and picks one; the
+  budget and the booking use that pick, whatever the mode.
 
 * ``book`` is the only sensitive step, so the graph pauses before it
   (``interrupt_before=["book"]``), the same pattern as sir's deployment guide.
@@ -20,7 +23,8 @@ from langgraph.graph import END, START, StateGraph
 
 from travel_agents import llm
 from travel_agents.agents import REGISTRY
-from travel_agents.contracts import AgentResult, Preferences, Status, TripRequest, TripState
+from travel_agents.agents.transport import from_flight
+from travel_agents.contracts import AgentResult, Preferences, Status, TransportOption, TripRequest, TripState
 
 log = logging.getLogger(__name__)
 
@@ -63,12 +67,33 @@ def _agent_node(name: str):
     return node
 
 
+def _hm(minutes: int) -> str:
+    return f"{minutes // 60}h {minutes % 60}m"
+
+
+def travel_label(o: TransportOption) -> str:
+    if o.mode == "train":
+        return f"{o.service_no} {o.service_name}, {o.travel_class}"
+    if o.mode == "bus":
+        return f"{o.operator} {o.service_name} ({o.service_no})"
+    return f"{o.operator} {o.service_no}, {o.service_name.lower()}"
+
+
 def summary_text(trip: TripState) -> str:
     """Plain-text answer, also the grounding for Gemini's friendlier reply."""
     req = trip.request
     lines = [f"Trip plan: {req.origin} to {req.destination}, {req.start_date:%d %b} to {req.end_date:%d %b %Y}, "
              f"{req.travelers} traveler(s)."]
-    if f := trip.data("flights"):
+    if t := trip.data("transport"):
+        lines.append(f"{t[0].mode.title()}: {travel_label(t[0])}, departs {t[0].depart[11:]}, "
+                     f"{_hm(t[0].duration_min)}, Rs {t[0].price_inr:,.0f} per person one way"
+                     + (" (" + "; ".join(h for h in t[0].highlights if h != "Recommended") + ")."
+                        if len(t[0].highlights) > 1 else "."))
+        best = {m: next(o for o in t if o.mode == m) for m in ("flight", "train", "bus") if any(o.mode == m for o in t)}
+        if len(best) > 1:
+            lines.append("Compared: " + ", ".join(
+                f"{m} Rs {o.price_inr:,.0f} ({_hm(o.duration_min)})" for m, o in best.items()) + ".")
+    elif f := trip.data("flights"):
         stops = "non-stop" if f[0].stops == 0 else f"{f[0].stops} stop"
         lines.append(f"Flight: {f[0].airline} {f[0].flight_no}, departs {f[0].depart[11:]}, "
                      f"{f[0].duration_min // 60}h {f[0].duration_min % 60}m {stops}, Rs {f[0].price_inr:,.0f} per person one way.")
@@ -79,7 +104,7 @@ def summary_text(trip: TripState) -> str:
     for d in trip.data("itinerary") or []:
         lines.append(f"Day {d.day} ({d.date:%a %d %b}): " + "; ".join(d.activities))
     if b := trip.data("budget"):
-        lines.append(f"Estimated total: Rs {b.total_inr:,.0f} (flights {b.flight_inr:,.0f}, hotel {b.hotel_inr:,.0f}, "
+        lines.append(f"Estimated total: Rs {b.total_inr:,.0f} ({b.transport_mode} tickets {b.flight_inr:,.0f}, hotel {b.hotel_inr:,.0f}, "
                      f"activities {b.activities_inr:,.0f}, food and local travel {b.food_transport_inr:,.0f}).")
         if b.status == "OVER_BUDGET":
             lines.append(f"This is Rs {b.difference_inr:,.0f} over your budget.")
@@ -107,11 +132,16 @@ def book(state: GraphState) -> dict:
     """SENSITIVE: runs only after a human approves. MOCK booking for now."""
     trip = _trip(state)
     flight, hotel = (trip.data("flights") or [None])[0], (trip.data("hotels") or [None])[0]
+    travel = (trip.data("transport") or [None])[0]
+    if travel is None and flight is not None:
+        travel = from_flight(flight)
     ref = abs(hash((trip.request.origin, trip.request.destination, str(trip.request.start_date)))) % 10**6
     return {"booking": {
         "status": "BOOKED (mock)",
         "reference": f"TAS-{ref:06d}",
-        "flight": flight.flight_no if flight else None,
+        "mode": travel.mode if travel else None,
+        "travel": travel_label(travel) if travel else None,
+        "flight": travel.service_no if travel and travel.mode == "flight" else None,  # kept for older clients
         "hotel": hotel.name if hotel else None,
     }}
 
@@ -126,7 +156,8 @@ def build_workflow() -> StateGraph:
     g.add_edge(START, "preferences")
     for name in ("flights", "hotels", "weather"):
         g.add_edge("preferences", name)
-    g.add_edge(["flights", "hotels", "weather"], "itinerary")  # waits for all three
+    g.add_edge("flights", "transport")  # compares the flights with trains and buses
+    g.add_edge(["transport", "hotels", "weather"], "itinerary")  # waits for all three
     g.add_edge("itinerary", "budget")
     g.add_edge("budget", "respond")
     g.add_edge("respond", "book")
@@ -139,7 +170,7 @@ def make_serde() -> JsonPlusSerializer:
     import travel_agents.contracts as c
 
     allowed = [(c.__name__, n) for n in (
-        "TripRequest", "Preferences", "AgentResult", "Status", "FlightOption",
+        "TripRequest", "Preferences", "AgentResult", "Status", "FlightOption", "TransportOption",
         "HotelOption", "DayPlan", "Alert", "BudgetReport",
     )]
     return JsonPlusSerializer(allowed_msgpack_modules=allowed)

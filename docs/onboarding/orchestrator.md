@@ -8,7 +8,8 @@ TripRequest), `travel_agents/service.py` (plan/approve/chat), `app.py` (FastAPI 
 1. **Parse.** `parse_message()` turns chat text into a `TripRequest` with Gemini structured
    output, filling gaps with rules. If origin, destination or start date is missing, the chat
    asks for it and remembers earlier turns.
-2. **Run the graph.** preferences, then flights, hotels and weather in parallel, then
+2. **Run the graph.** preferences, then flights, hotels and weather in parallel (the
+   transport agent compares the flights with trains and buses right after flights), then
    itinerary, budget and respond. Any agent that crashes becomes an error result instead of
    stopping the trip.
 3. **Human in the loop.** The graph pauses before `book` (`interrupt_before=["book"]`), exactly

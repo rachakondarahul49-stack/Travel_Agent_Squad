@@ -33,6 +33,7 @@ SYSTEM = (
     + ", ".join(INTERESTS)
     + ". hotel_class is one of budget, mid, luxury. pace is one of relaxed, moderate, packed. "
     "food is 'veg', 'non-veg', 'jain' or null. Put things the user wants to skip in avoid, using the same tags. "
+    "travel_mode is flight, train or bus only if the user says how they want to travel, otherwise any. "
     "If something is not mentioned, use the default."
 )
 
@@ -74,7 +75,26 @@ def parse_keywords(message: str) -> Preferences:
 
     nonstop = _has(text, ["non-stop", "nonstop", "direct flight", "no layover", "no stops"])
     return Preferences(food=food, hotel_class=hotel_class, pace=pace, interests=interests,
-                       nonstop_only=nonstop, avoid=avoid)
+                       nonstop_only=nonstop, avoid=avoid, travel_mode=parse_travel_mode(text))
+
+
+TRAVEL_MODES = {
+    "train": [r"\bby (train|rail)\b", r"\btrains? only\b", r"\btrain (journey|trip|ride|travel)\b", r"\birctc\b",
+              r"\b(take|prefer|want) (a |the )?train\b", r"\brajdhani\b", r"\bvande bharat\b", r"\bshatabdi\b"],
+    "bus": [r"\bby (road|bus)\b", r"\bbus(es)? only\b", r"\b(sleeper|volvo|overnight) bus\b",
+            r"\b(take|prefer|want) (a |the )?bus\b"],
+    "flight": [r"\bby (air|flight|plane)\b", r"\bflights? only\b", r"\b(want|prefer) to fly\b", r"\bfly(ing)? (there|to)\b",
+               r"\bnon-?stop flights?\b", r"\bdirect flights?\b"],
+}
+
+
+def parse_travel_mode(text: str) -> str:
+    """'by train', 'sleeper bus', 'flights only' ... -> train / bus / flight, else 'any'."""
+    text = text.lower()
+    for mode, patterns in TRAVEL_MODES.items():
+        if any(re.search(p, text) for p in patterns):
+            return mode
+    return "any"
 
 
 def _clean(p: Preferences) -> Preferences:
@@ -84,6 +104,9 @@ def _clean(p: Preferences) -> Preferences:
         p.hotel_class = "mid"
     if p.pace not in ("relaxed", "moderate", "packed"):
         p.pace = "moderate"
+    p.travel_mode = (p.travel_mode or "any").lower()
+    if p.travel_mode not in ("any", "flight", "train", "bus"):
+        p.travel_mode = "any"
     return p
 
 

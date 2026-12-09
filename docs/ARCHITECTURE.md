@@ -11,6 +11,8 @@ User (Gradio chat / REST /chat or /plan)
    preferences            (Jayasree, #5)
    /     |     \
 flights hotels weather    (Sathwika #1, Sumegha #2, Bhavya #6)  run in parallel
+   |     |     |
+transport|     |          (TL: compares flights with trains and buses, picks one)
    \     |     /
     itinerary  (RAG)      (Sanjana, #3)
         |
@@ -20,8 +22,22 @@ flights hotels weather    (Sathwika #1, Sumegha #2, Bhavya #6)  run in parallel
         |
   ** PAUSE: human approves or rejects (/approve) **
         |
-      book                (sensitive step, mocked for now)
+      book                (sensitive step, mocked for now: books the picked flight, train or bus + hotel)
 ```
+
+### Trains and buses (transport agent)
+`travel_agents/agents/transport.py` puts the flights agent's results next to simulated trains and buses
+(`travel_agents/data/transport.py`: Indian Railways classes and fare rules, train types, bus types and operators).
+It ranks every option door to door, in rupees per person:
+
+    fare + getting to the airport/station + value of time x (door-to-door time - sleep on a berth at night)
+
+Time is worth Rs 1/min (budget), 2.5 (mid) or 5 (luxury), and Rs 1/min when flying would take more than 30%
+of the per-person budget. Journeys that use more than a quarter of the trip's waking hours, waitlisted
+tickets, non-AC travel for mid/luxury travellers and middle-of-the-night arrivals cost extra. Overnight
+services leave the evening before so you arrive on day 1. If the user asks for a mode ("by train"),
+that mode goes first and the others stay for comparison. The first option is the pick: the budget
+agent counts it (`BudgetReport.transport_mode`) and `book` books it.
 
 ## How it maps to the deployment guide
 
