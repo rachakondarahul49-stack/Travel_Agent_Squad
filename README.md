@@ -21,3 +21,14 @@
 | 5 | User Preference Agent | Jayasree | Capture & apply preferences | User inputs | LLM + memory | Personalized filters |
 | 6 | Weather & Local Info | Bhavya | Weather, visa, safety info | Weather API, visa data | Web search/weather API | Contextual alerts |
 | 7 | Orchestrator / Chat Interface | Srimannarayana | Route queries, combine results | Outputs from 1-6 | LangChain/CrewAI | Unified chat response |
+
+## Quick start
+```bash
+pip install -r requirements-dev.txt
+cp .env.example .env    # add your GEMINI_API_KEY (optional for tests)
+pytest -q
+python app.py           # http://localhost:7860
+```
+Every agent is currently a **mock** that returns sample data, so the whole pipeline runs end to end.
+Owners replace their mock in `travel_agents/agents/<agent>.py` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
+Architecture and how it maps to the deployment guide: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
