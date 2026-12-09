@@ -41,3 +41,31 @@ def test_knowledge_base_complete():
 def test_local_retriever_ranks_by_interest():
     docs = LocalRetriever().search("Goa", "beach things to do", k=3)
     assert all(d.city == "Goa" for d in docs) and "beach" in docs[0].tags
+
+
+def test_embed_falls_back_when_model_missing(monkeypatch):
+    from google.genai import errors
+
+    from travel_agents import rag
+
+    calls = []
+
+    class FakeModels:
+        def embed_content(self, model, contents, config):
+            calls.append(model)
+            if model == "gemini-embedding-2":
+                raise errors.ClientError(404, {"error": {"code": 404, "message": "not found", "status": "NOT_FOUND"}})
+            assert config.output_dimensionality == 768
+            return type("R", (), {"embeddings": [type("E", (), {"values": [0.1] * 768})() for _ in contents]})()
+
+    monkeypatch.setattr("google.genai.Client", lambda *a, **k: type("C", (), {"models": FakeModels()})())
+    monkeypatch.delenv("GEMINI_EMBED_MODEL", raising=False)
+    vectors = rag.embed(["a"] * 60, "RETRIEVAL_DOCUMENT")
+    assert len(vectors) == 60 and calls[0] == "gemini-embedding-2" and calls[-1] == "gemini-embedding-001"
+
+
+def test_embed_model_from_env_goes_first(monkeypatch):
+    from travel_agents import rag
+
+    monkeypatch.setenv("GEMINI_EMBED_MODEL", "my-model")
+    assert rag.embed_models()[0] == "my-model"
