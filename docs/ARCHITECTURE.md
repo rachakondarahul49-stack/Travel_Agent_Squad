@@ -25,7 +25,7 @@ flights hotels weather    (Sathwika #1, Sumegha #2, Bhavya #6)  run in parallel
 
 ## How it maps to the deployment guide
 
-| Guide (incident agent) | Travel Agent Squad |
+| Guide (incident agent) | Travel Tutor |
 | --- | --- |
 | `agent.py` (state, nodes, graph) | `travel_agents/graph.py` |
 | Tools (`query_service_health`, ...) | One agent module each in `travel_agents/agents/` |

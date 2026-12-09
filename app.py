@@ -17,7 +17,7 @@ from travel_agents.service import chat, decide, plan  # noqa: E402
 from travel_agents.ui import CSS, FORCE_LIGHT, THEME, build_demo  # noqa: E402
 
 agent_app = get_app()
-api = FastAPI(title="Travel Agent Squad API")
+api = FastAPI(title="Travel Tutor API")
 
 
 class PlanRequest(BaseModel):

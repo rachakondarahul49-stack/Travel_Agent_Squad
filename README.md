@@ -1,4 +1,6 @@
-# Travel_Agent_Squad
+# Travel Tutor
+
+Travel Tutor is a multi-agent travel planner built by the Travel Agent Squad (this repository).
 
 ## Squad
 - TL: Rachakonda Rahul (Architecture & Integration)
