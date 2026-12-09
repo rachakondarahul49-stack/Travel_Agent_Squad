@@ -25,3 +25,17 @@ def test_data_revalidates_plain_dicts(request_goa):
     raw = {"airline": "X", "flight_no": "X1", "depart": "a", "arrive": "b", "price_inr": 100}
     s = TripState(request=request_goa, results={"flights": AgentResult(agent="flights", data=[raw])})
     assert s.data("flights")[0].flight_no == "X1"
+
+
+def test_gemini_accepts_our_response_schemas():
+    """Gemini's response_schema rejects some JSON-schema keys (e.g. examples)."""
+    from google import genai
+    from google.genai import _transformers as t
+
+    from travel_agents.agents.itinerary import _DayPick
+    from travel_agents.contracts import Preferences
+    from travel_agents.parser import ParsedTrip
+
+    client = genai.Client(api_key="test")
+    for schema in (Preferences, ParsedTrip, list[_DayPick]):
+        t.t_schema(client._api_client, schema)

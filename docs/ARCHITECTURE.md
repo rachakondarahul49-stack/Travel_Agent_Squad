@@ -4,7 +4,9 @@ Built on the same stack and pattern as the deployment guide (incident triage age
 Gemini + LangGraph + Postgres checkpointing + human approval + FastAPI/Gradio on Hugging Face Spaces.
 
 ```
-User (Gradio UI / REST /plan)
+User (Gradio chat / REST /chat or /plan)
+        |
+   parse message (Gemini or rules), ask for anything missing
         |
    preferences            (Jayasree, #5)
    /     |     \
@@ -40,7 +42,9 @@ whose `data` has the type in `OUTPUT_TYPES`. Results are stored under the agent'
 `state.results`, and later agents read them with `state.data("<agent>")`.
 
 ## RAG for the itinerary agent (Supabase pgvector)
-Suggested table, following the guide's pattern (768-dim Gemini embeddings):
+`travel_agents/rag.py`. With `GEMINI_API_KEY` and `DATABASE_URL` set, run `python seed_rag.py` once:
+it creates this table and loads the knowledge base with 768-dim Gemini embeddings (same pattern as the guide).
+Without them, the same documents are searched locally.
 ```sql
 create extension if not exists vector;
 create table if not exists destination_docs (
@@ -50,8 +54,8 @@ create table if not exists destination_docs (
     embedding vector(768)
 );
 ```
-Sir's sessions also used ChromaDB; either is fine for prototyping, as long as `itinerary.run`
-keeps the same output.
+The itinerary agent only lets Gemini choose among retrieved document ids, so it cannot invent places,
+and costs come from the documents, never from the LLM.
 
 ## Run it
 ```bash

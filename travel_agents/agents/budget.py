@@ -1,38 +1,75 @@
 """Budget & Expense Estimator. Owner: Sriharsha (issue #4).
 
-Reads: cheapest flight, top hotel and itinerary costs from earlier agents,
-       state.request (budget_inr, travelers, nights)
+Job: estimate the full trip cost, compare it with the budget, and if it is over,
+suggest concrete swaps with the money each one saves.
+
+Reads: best flight, best hotel, itinerary from earlier agents; state.request
+       (budget_inr, travelers, nights); state.preferences.hotel_class
 Returns: AgentResult(data=BudgetReport)
 
-TODO(Sriharsha): move the logic from budget_estimator/ in here.
+How: a deterministic calculator (same status rules as budget_estimator/:
+OVER_BUDGET / WITHIN_BUDGET with the difference). Money is never computed by
+the LLM. Suggestions are computed from the other agents' alternatives.
 """
+from __future__ import annotations
+
 from travel_agents.contracts import AgentResult, BudgetReport, Status, TripState
 
 NAME = "budget"
+FOOD_PER_PERSON_DAY = {"budget": 600, "mid": 1200, "luxury": 2500}
+LOCAL_TRANSPORT_PER_DAY = 900  # cabs/autos for the group
+
+
+def calculate_total(*parts: float) -> float:
+    return round(sum(parts), 2)
+
+
+def estimate_budget(total: float, budget: float | None) -> tuple[str, float]:
+    if budget is None:
+        return "NO_BUDGET", 0.0
+    if total > budget:
+        return "OVER_BUDGET", round(total - budget, 2)
+    return "WITHIN_BUDGET", round(budget - total, 2)
 
 
 def run(state: TripState) -> AgentResult:
-    req = state.request
+    req, prefs = state.request, state.preferences
     flights, hotels, days = state.data("flights"), state.data("hotels"), state.data("itinerary")
-    errors = [f"missing {name} results" for name, v in (("flights", flights), ("hotels", hotels), ("itinerary", days)) if not v]
+    errors = [f"missing {n} results, cost counted as 0" for n, v in
+              (("flights", flights), ("hotels", hotels), ("itinerary", days)) if not v]
 
-    # Round trip for every traveler; one room per 2 travelers.
-    flight = (flights[0].price_inr * 2 * req.travelers) if flights else 0.0
-    rooms = (req.travelers + 1) // 2
-    hotel = (hotels[0].price_per_night_inr * req.nights * rooms) if hotels else 0.0
-    activities = sum(d.est_cost_inr for d in days) * req.travelers if days else 0.0
-    total = flight + hotel + activities
+    pax, nights, n_days = req.travelers, req.nights, (req.end_date - req.start_date).days + 1
+    rooms = (pax + 1) // 2
+    flight = flights[0].price_inr * 2 * pax if flights else 0.0  # round trip, same fare assumed for return
+    hotel = hotels[0].price_per_night_inr * nights * rooms if hotels else 0.0
+    activities = sum(d.est_cost_inr for d in days) * pax if days else 0.0
+    other = FOOD_PER_PERSON_DAY.get(prefs.hotel_class, 1200) * pax * n_days + LOCAL_TRANSPORT_PER_DAY * n_days
 
-    if req.budget_inr is None:
-        status, diff, tips = "NO_BUDGET", 0.0, []
-    elif total > req.budget_inr:
-        status, diff = "OVER_BUDGET", total - req.budget_inr
-        tips = ["Pick a cheaper hotel class", "Choose a flight with a stop", "Drop one paid activity per day"]
-    else:
-        status, diff, tips = "WITHIN_BUDGET", req.budget_inr - total, []
+    total = calculate_total(flight, hotel, activities, other)
+    status, diff = estimate_budget(total, req.budget_inr)
 
-    report = BudgetReport(
-        flight_inr=flight, hotel_inr=hotel, activities_inr=activities, total_inr=total,
-        budget_inr=req.budget_inr, status=status, difference_inr=diff, suggestions=tips,
-    )
+    tips: list[str] = []
+    if status == "OVER_BUDGET":
+        if flights and len(flights) > 1:
+            cheap = min(flights, key=lambda f: f.price_inr)
+            save = (flights[0].price_inr - cheap.price_inr) * 2 * pax
+            if save > 0:
+                tips.append(f"Take {cheap.airline} {cheap.flight_no} instead: saves Rs {save:,.0f}")
+        if hotels and len(hotels) > 1:
+            cheap = min(hotels, key=lambda h: h.price_per_night_inr)
+            save = (hotels[0].price_per_night_inr - cheap.price_per_night_inr) * nights * rooms
+            if save > 0:
+                tips.append(f"Stay at {cheap.name} instead: saves Rs {save:,.0f}")
+        if days:
+            priciest = max((d for d in days), key=lambda d: d.est_cost_inr)
+            if priciest.est_cost_inr > 0:
+                tips.append(f"Trim paid activities on day {priciest.day}: saves up to Rs {priciest.est_cost_inr * pax:,.0f}")
+        if prefs.hotel_class == "luxury":
+            tips.append("Switch to a mid-range hotel class")
+        if not tips:
+            tips.append("Shorten the trip by a day or raise the budget")
+
+    report = BudgetReport(flight_inr=flight, hotel_inr=hotel, activities_inr=activities, food_transport_inr=other,
+                          total_inr=total, budget_inr=req.budget_inr, status=status, difference_inr=diff,
+                          suggestions=tips)
     return AgentResult(agent=NAME, status=Status.PARTIAL if errors else Status.OK, data=report, errors=errors)

@@ -64,20 +64,32 @@ def _agent_node(name: str):
 
 
 def summary_text(trip: TripState) -> str:
-    """Plain-text answer used when Gemini is not available."""
+    """Plain-text answer, also the grounding for Gemini's friendlier reply."""
     req = trip.request
-    lines = [f"Trip plan: {req.origin} to {req.destination}, {req.start_date} to {req.end_date}, {req.travelers} traveler(s)."]
+    lines = [f"Trip plan: {req.origin} to {req.destination}, {req.start_date:%d %b} to {req.end_date:%d %b %Y}, "
+             f"{req.travelers} traveler(s)."]
     if f := trip.data("flights"):
-        lines.append(f"Flight: {f[0].airline} {f[0].flight_no}, Rs {f[0].price_inr:,.0f} per person one way.")
+        stops = "non-stop" if f[0].stops == 0 else f"{f[0].stops} stop"
+        lines.append(f"Flight: {f[0].airline} {f[0].flight_no}, departs {f[0].depart[11:]}, "
+                     f"{f[0].duration_min // 60}h {f[0].duration_min % 60}m {stops}, Rs {f[0].price_inr:,.0f} per person one way.")
     if h := trip.data("hotels"):
-        lines.append(f"Hotel: {h[0].name} ({h[0].rating} stars), Rs {h[0].price_per_night_inr:,.0f} per night.")
+        lines.append(f"Hotel: {h[0].name}, {h[0].area} (rated {h[0].rating}), Rs {h[0].price_per_night_inr:,.0f} per night.")
     for a in trip.data("weather") or []:
-        lines.append(f"Note: {a.message}")
+        lines.append(f"{a.kind.title()}: {a.message}")
     for d in trip.data("itinerary") or []:
-        lines.append(f"Day {d.day}: " + "; ".join(d.activities))
+        lines.append(f"Day {d.day} ({d.date:%a %d %b}): " + "; ".join(d.activities))
     if b := trip.data("budget"):
-        lines.append(f"Estimated total: Rs {b.total_inr:,.0f} ({b.status.replace('_', ' ').lower()}).")
+        lines.append(f"Estimated total: Rs {b.total_inr:,.0f} (flights {b.flight_inr:,.0f}, hotel {b.hotel_inr:,.0f}, "
+                     f"activities {b.activities_inr:,.0f}, food and local travel {b.food_transport_inr:,.0f}).")
+        if b.status == "OVER_BUDGET":
+            lines.append(f"This is Rs {b.difference_inr:,.0f} over your budget.")
+        elif b.status == "WITHIN_BUDGET":
+            lines.append(f"This is within your budget, with Rs {b.difference_inr:,.0f} to spare.")
         lines += [f"Tip: {s}" for s in b.suggestions]
+    problems = [f"{name}: {e}" for name, r in trip.results.items() for e in r.errors if r.status == Status.ERROR]
+    if problems:
+        lines.append("Could not complete: " + "; ".join(problems))
+    lines.append("Reply 'approve' to book this trip, or 'reject' to cancel.")
     return "\n".join(lines)
 
 
@@ -95,8 +107,10 @@ def book(state: GraphState) -> dict:
     """SENSITIVE: runs only after a human approves. MOCK booking for now."""
     trip = _trip(state)
     flight, hotel = (trip.data("flights") or [None])[0], (trip.data("hotels") or [None])[0]
+    ref = abs(hash((trip.request.origin, trip.request.destination, str(trip.request.start_date)))) % 10**6
     return {"booking": {
         "status": "BOOKED (mock)",
+        "reference": f"TAS-{ref:06d}",
         "flight": flight.flight_no if flight else None,
         "hotel": hotel.name if hotel else None,
     }}

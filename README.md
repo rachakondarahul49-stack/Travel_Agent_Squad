@@ -29,6 +29,18 @@ cp .env.example .env    # add your GEMINI_API_KEY (optional for tests)
 pytest -q
 python app.py           # http://localhost:7860
 ```
-Every agent is currently a **mock** that returns sample data, so the whole pipeline runs end to end.
-Owners replace their mock in `travel_agents/agents/<agent>.py` (see [CONTRIBUTING.md](CONTRIBUTING.md)).
+Try it in the Chat tab: *"Plan a relaxed veg trip from Hyderabad to Goa on 10 Jan for 3 days, 2 people, budget 40k"*.
+
+| Agent | What it does now | Data source |
+| --- | --- | --- |
+| Preferences | Gemini structured extraction, keyword parser fallback | User message |
+| Flights | Searches and ranks by price + travel time, non-stop filter | Simulated schedule from real city distances (no free flight API) |
+| Hotels | Ranks by rating, class fit, area vs. interests, budget cap | Simulated inventory with real brands/areas |
+| Weather & Local Info | Live forecast alerts, seasonal fallback, visa/safety/food tips | Open-Meteo (free, no key) + knowledge base |
+| Itinerary (RAG) | Retrieves places, Gemini plans days (only retrieved places), greedy fallback, rain-aware | Knowledge base of 10 cities, Supabase pgvector or local search |
+| Budget | Full cost incl. food and local travel, over/under status, concrete savings | Other agents' results |
+| Orchestrator | Parses free-text chat, asks for missing details, runs the graph, waits for approval before booking | All of the above |
+
+Supported cities: Goa, Jaipur, Delhi, Mumbai, Hyderabad, Bengaluru, Kochi, Udaipur, Varanasi, Chennai
+(add more in `travel_agents/data/destinations.py`). See [CONTRIBUTING.md](CONTRIBUTING.md) to change an agent.
 Architecture and how it maps to the deployment guide: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

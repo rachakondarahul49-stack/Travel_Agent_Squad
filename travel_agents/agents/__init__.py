@@ -1,7 +1,7 @@
 """One module per agent. Each exposes ``run(state: TripState) -> AgentResult``.
 
-Owners replace the MOCK sections with real logic. Keep the signature and the
-output model from ``travel_agents/contracts.py`` the same.
+Keep the signature and the output model from ``travel_agents/contracts.py``
+the same when you change an agent.
 """
 from . import budget, flights, hotels, itinerary, preferences, weather
 
