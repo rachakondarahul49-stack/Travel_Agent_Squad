@@ -7,7 +7,8 @@ pytest.importorskip("gradio")
 from travel_agents.contracts import TripRequest  # noqa: E402
 from travel_agents.graph import get_app  # noqa: E402
 from travel_agents.service import decide, plan  # noqa: E402
-from travel_agents.ui import build_demo, chat_reply, render_booking, render_empty, render_plan, render_status  # noqa: E402
+from travel_agents.ui import (build_demo, chat_reply, render_booking, render_bookings, render_empty, render_plan,  # noqa: E402
+                              render_status)
 
 
 @pytest.fixture(scope="module")
@@ -96,3 +97,19 @@ def test_chat_text_reads_gradio_message_parts():
     assert _text({"role": "user", "content": "hi "}) == "hi"
     assert _text({"role": "assistant", "content": [{"type": "text", "text": "Working"}]}) == "Working"
     assert _text({"role": "assistant", "content": None}) == ""
+
+
+def test_chat_reply_in_telugu_and_after_a_change(planned):
+    _, out, req = planned
+    assert "సిద్ధంగా" in chat_reply(out, req, "Telugu") and "Approve & book" in chat_reply(out, req, "Telugu")
+    changed = chat_reply({**out, "changed": True}, req)
+    assert "updated your plan" in changed and "3 days, 2 traveler(s)" in changed
+
+
+def test_booking_history_panel():
+    assert "No bookings yet" in render_bookings([])
+    html = render_bookings([{"reference": "TAS-000042", "origin": "Hyderabad", "destination": "Goa", "start_date": "2027-01-10",
+                             "end_date": "2027-01-12", "travelers": 2, "mode": "train", "travel": "12345 Goa Exp, 3A",
+                             "hotel": "Sea View", "total_inr": 31000, "booked_at": "2026-12-10T10:00:00+00:00"}])
+    for part in ("Your bookings (1)", "Hyderabad → Goa", "TAS-000042", "Sun 10 Jan – 12 Jan 2027", "12345 Goa Exp", "Sea View"):
+        assert part in html, part

@@ -11,7 +11,11 @@ def anon(tmp_path_factory):
     import app
     from travel_agents.auth import UserStore
 
-    app.auth.store = UserStore(None, str(tmp_path_factory.mktemp("users") / "users.sqlite3"))
+    from travel_agents.userdata import UserData
+
+    path = str(tmp_path_factory.mktemp("users") / "users.sqlite3")
+    app.auth.store = UserStore(None, path)
+    app.user_data.__init__(None, path)  # in place: the Gradio UI holds the same object
     return TestClient(app.app)
 
 
@@ -105,3 +109,28 @@ def test_users_cannot_touch_each_others_trips(client):
     other = _signed_in("intruder")
     assert other.post("/approve", json={"thread_id": "shared", "approved": True}).status_code == 400
     assert client.post("/approve", json={"thread_id": "shared", "approved": True}).json()["status"] == "BOOKED"
+
+
+def test_booking_history_is_per_user(client):
+    trip = {"origin": "Mumbai", "destination": "Udaipur", "start_date": "2027-02-05", "end_date": "2027-02-07", "travelers": 2}
+    client.post("/plan", json={"thread_id": "hist-1", "trip": trip})
+    booked = client.post("/approve", json={"thread_id": "hist-1", "approved": True}).json()["booking"]
+    history = client.get("/bookings").json()["bookings"]
+    assert history[0]["reference"] == booked["reference"] and history[0]["destination"] == "Udaipur"
+    assert history[0]["start_date"] == "2027-02-05" and history[0]["total_inr"] > 0 and history[0]["booked_at"]
+    # Booking by typing "approve" in the chat is saved too.
+    client.post("/chat", json={"thread_id": "hist-2", "message": "Delhi to Jaipur on 20 Feb 2027 for 2 days"})
+    client.post("/chat", json={"thread_id": "hist-2", "message": "approve"})
+    assert client.get("/bookings").json()["bookings"][0]["destination"] == "Jaipur"
+    assert _signed_in("stranger").get("/bookings").json() == {"bookings": []}
+
+
+def test_language_preference(client):
+    assert client.get("/language").json() == {"language": "English"}
+    assert client.put("/language", json={"language": "telugu"}).json() == {"language": "Telugu"}
+    assert client.get("/language").json() == {"language": "Telugu"}
+    r = client.post("/chat", json={"thread_id": "lang-1", "message": "trip to Goa"}).json()
+    assert r["status"] == "NEEDS_INFO" and "నగరం" in r["answer"]  # asked in Telugu
+    r = client.post("/chat", json={"thread_id": "lang-2", "message": "trip to Goa", "language": "Hindi"}).json()
+    assert "शहर" in r["answer"]
+    client.put("/language", json={"language": "English"})

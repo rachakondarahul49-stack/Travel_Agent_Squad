@@ -39,6 +39,7 @@ class GraphState(TypedDict, total=False):
     results: Annotated[dict[str, AgentResult], _merge]
     final_answer: str
     booking: dict[str, Any]
+    language: str  # reply language, e.g. "Hindi" (see i18n.py); English when missing
 
 
 def _trip(state: GraphState) -> TripState:
@@ -121,8 +122,13 @@ def summary_text(trip: TripState) -> str:
 def respond(state: GraphState) -> dict:
     trip = _trip(state)
     fallback = summary_text(trip)
+    language = state.get("language") or "English"
+    in_language = "" if language == "English" else (
+        f" Write the reply in {language}, using its own script. Keep place, hotel, train and flight names "
+        "as they are, and keep the words 'approve' and 'reject' in English.")
     answer = llm.generate(
-        "Rewrite this trip plan as a friendly, concise chat reply. Keep every number exactly as given.\n\n" + fallback,
+        "Rewrite this trip plan as a friendly, concise chat reply. Keep every number exactly as given."
+        + in_language + "\n\n" + fallback,
         system="You are the orchestrator of a travel planning assistant.",
     )
     return {"final_answer": answer or fallback}
