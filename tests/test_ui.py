@@ -1,4 +1,5 @@
 """The Gradio dashboard renderers: pure functions, so no browser needed."""
+import json
 from datetime import date
 
 import pytest
@@ -101,9 +102,9 @@ def test_chat_text_reads_gradio_message_parts():
 
 def test_chat_reply_in_telugu_and_after_a_change(planned):
     _, out, req = planned
-    assert "సిద్ధంగా" in chat_reply(out, req, "Telugu") and "Approve & book" in chat_reply(out, req, "Telugu")
-    changed = chat_reply({**out, "changed": True}, req)
-    assert "updated your plan" in changed and "3 days, 2 traveler(s)" in changed
+    assert "సిద్ధంగా" in chat_reply(out, req, "Telugu") and "ఆమోదించి బుక్ చేయండి" in chat_reply(out, req, "Telugu")
+    changed = chat_reply({**out, "changed": True, "changes": ["10 Jan – 12 Jan (3 days)", "veg food"]}, req)
+    assert "updated your plan" in changed and "Changed: 10 Jan – 12 Jan (3 days), veg food." in changed
 
 
 def test_booking_history_panel():
@@ -113,3 +114,28 @@ def test_booking_history_panel():
                              "hotel": "Sea View", "total_inr": 31000, "booked_at": "2026-12-10T10:00:00+00:00"}])
     for part in ("Your bookings (1)", "Hyderabad → Goa", "TAS-000042", "Sun 10 Jan – 12 Jan 2027", "12345 Goa Exp", "Sea View"):
         assert part in html, part
+
+
+def test_whole_dashboard_in_hindi(planned):
+    _, out, req = planned
+    html = render_plan(out, req, "Hindi")
+    for part in ("तारीखें", "यात्री", "होटल", "दिन 1", "दिन-वार कार्यक्रम", "खर्च का ब्योरा", "अनुमानित कुल"):
+        assert part in html, part
+    assert "Cost breakdown" not in html and "Day-by-day" not in html
+    assert "आपकी मंज़ूरी" in render_status("AWAITING_APPROVAL", "Hindi")
+    assert "ఇక్కడ" in render_empty("Telugu") and "సిద్ధం" in render_status("READY", "Telugu")
+    assert "TAS-" in render_booking({"status": "BOOKED", "booking": {"reference": "TAS-1"}}, "Telugu")
+
+
+def test_plan_text_translated_by_gemini(planned, monkeypatch):
+    from travel_agents import i18n
+
+    _, out, req = planned
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setattr("travel_agents.llm.generate_json",
+                        lambda prompt, schema, **k: schema(items=["TE:" + t for t in json.loads(prompt.split("\n", 1)[1])]))
+    html = render_plan(out, req, "Telugu")
+    first = out["results"]["itinerary"]["data"][0]["activities"][0]
+    assert ("TE:" + first) in html
+    assert i18n.original("TE:" + first) == first
+    assert first in render_plan(out, req, "English")

@@ -17,6 +17,7 @@ from typing import Any
 import gradio as gr
 
 from travel_agents import i18n
+from travel_agents.i18n import L, T
 from travel_agents.contracts import TripRequest
 from travel_agents.data.destinations import CITIES
 from travel_agents.service import chat, decide, pick, plan
@@ -73,26 +74,27 @@ def _data(results: dict, name: str) -> Any:
     return None if r.get("status") == "error" else r.get("data")
 
 
-def render_status(status: str) -> str:
+def render_status(status: str, language: str | None = None) -> str:
     label, tone = STATUS_BADGES.get(status, (status.replace("_", " ").title(), "neutral"))
+    label = L(label, language)
     if status == "PLANNING":  # a small train running along a track while the agents work
         return (f'<div class="tas-status tas-{tone}" role="status"><span class="tas-run" aria-hidden="true">'
                 f'<i></i></span>{_e(label)}</div>')
     return f'<div class="tas-status tas-{tone}" role="status"><span class="tas-dot"></span>{_e(label)}</div>'
 
 
-def render_empty() -> str:
-    steps = "".join(
-        f'<li class="tas-step"><span>{icon}</span>{_e(label)}</li>' for label, icon in AGENT_LABELS.values()
-    )
-    return f"""
+def render_empty(language: str | None = None) -> str:
+    with i18n.use(language or i18n.current()):
+        steps = "".join(
+            f'<li class="tas-step"><span>{icon}</span>{_e(L(label))}</li>' for label, icon in AGENT_LABELS.values()
+        )
+        return f"""
 <div class="tas-empty">
   <div class="tas-empty-text">
-    <h3>Your trip plan will appear here</h3>
-    <p>Describe a trip in the chat or fill in the form. Seven agents work on it in turn,
-       then the plan stops and waits for you before anything is booked.</p>
+    <h3>{_e(L("Your trip plan will appear here"))}</h3>
+    <p>{_e(L("Describe a trip in the chat or fill in the form. Seven agents work on it in turn, then the plan stops and waits for you before anything is booked."))}</p>
   </div>
-  <ol class="tas-steps">{steps}<li class="tas-step tas-step-hitl"><span>✅</span>You approve</li></ol>
+  <ol class="tas-steps">{steps}<li class="tas-step tas-step-hitl"><span>✅</span>{_e(L("You approve"))}</li></ol>
 </div>"""
 
 
@@ -107,7 +109,7 @@ def _summary(req: dict, budget: dict | None) -> str:
     total = _inr(budget["total_inr"]) if budget else "—"
     cap = ""
     if budget and budget.get("budget_inr"):
-        cap = f'<span class="tas-sub">of {_inr(budget["budget_inr"])} budget</span>'
+        cap = f'<span class="tas-sub">{_e(L("of {x} budget", x=_inr(budget["budget_inr"])))}</span>'
     return f"""
 <div class="tas-hero-card">
   <div class="tas-route" aria-label="From {_e(req["origin"])} to {_e(req["destination"])}">
@@ -116,19 +118,19 @@ def _summary(req: dict, budget: dict | None) -> str:
     <div class="tas-board"><span class="tas-city">{_e(req["destination"])}</span></div>
   </div>
   <div class="tas-facts">
-    <div><span class="tas-sub">Dates</span><b>{start:%d %b} – {end:%d %b %Y}</b></div>
-    <div><span class="tas-sub">Length</span><b>{days} day{"s" if days != 1 else ""}</b></div>
-    <div><span class="tas-sub">Travelers</span><b>{trav}</b></div>
-    <div><span class="tas-sub">Estimated total</span><b>{total}</b>{cap}</div>
+    <div><span class="tas-sub">{L("Dates")}</span><b>{start:%d %b} – {end:%d %b %Y}</b></div>
+    <div><span class="tas-sub">{L("Length")}</span><b>{L("{n} days" if days != 1 else "{n} day", n=days)}</b></div>
+    <div><span class="tas-sub">{L("Travelers")}</span><b>{trav}</b></div>
+    <div><span class="tas-sub">{L("Estimated total")}</span><b>{total}</b>{cap}</div>
   </div>
 </div>"""
 
 
 def _flights(flights: list[dict] | None, travelers: int) -> str:
     if not flights:
-        return render_message("Flights", "No flight options were found for this route.", "bad")
+        return render_message(L("Flights"), L("No flight options were found for this route."), "bad")
     best, rest = flights[0], flights[1:4]
-    stops = "Non-stop" if best.get("stops", 0) == 0 else f'{best["stops"]} stop'
+    stops = L("Non-stop") if best.get("stops", 0) == 0 else L("{n} stop", n=best["stops"])
     alts = "".join(
         f'<li><span>{_e(f["airline"])} {_e(f["flight_no"])}</span><span>{_e(f["depart"][11:])} · '
         f'{_duration(f.get("duration_min", 0))}</span><b>{_inr(f["price_inr"])}</b></li>'
@@ -136,15 +138,15 @@ def _flights(flights: list[dict] | None, travelers: int) -> str:
     )
     return f"""
 <div class="tas-card">
-  <div class="tas-card-head"><span>✈️ Flight</span><span class="tas-pill">Best pick</span></div>
+  <div class="tas-card-head"><span>✈️ {L("Flight")}</span><span class="tas-pill">{L("Best pick")}</span></div>
   <div class="tas-big">{_e(best["airline"])} <span class="tas-muted">{_e(best["flight_no"])}</span></div>
   <div class="tas-times">
     <div><b>{_e(best["depart"][11:])}</b><span class="tas-sub">{_e(best["depart"][:10])}</span></div>
     <div class="tas-line"><span>{_duration(best.get("duration_min", 0))} · {stops}</span></div>
     <div><b>{_e(best["arrive"][11:])}</b><span class="tas-sub">{_e(best["arrive"][:10])}</span></div>
   </div>
-  <div class="tas-price">{_inr(best["price_inr"])} <span class="tas-sub">per person, one way · {travelers} traveler(s)</span></div>
-  {f'<details><summary>Other options</summary><ul class="tas-list">{alts}</ul></details>' if alts else ""}
+  <div class="tas-price">{_inr(best["price_inr"])} <span class="tas-sub">{L("per person, one way · {n} traveler(s)", n=travelers)}</span></div>
+  {f'<details><summary>{L("Other options")}</summary><ul class="tas-list">{alts}</ul></details>' if alts else ""}
 </div>"""
 
 
@@ -177,15 +179,21 @@ def _pick_button(o: dict) -> str:
     """A button that switches the plan to this option (handled by the hidden pick trigger in build_demo)."""
     code = "".join(c for c in str(o.get("service_no", "")) if c.isalnum() or c == "-")
     return (f'<button type="button" class="tas-pick" data-pick="{_e(code)}" onclick="{PICK_JS}" '
-            f'title="Plan with this option instead">Pick</button>')
+            f'title="{_e(L("Plan with this option instead"))}">{_e(L("Pick"))}</button>')
+
+
+def _hotel_pick_button(h: dict) -> str:
+    return (f'<button type="button" class="tas-pick" data-pick="{_e("hotel:" + str(h.get("name", "")))}" '
+            f'onclick="{PICK_JS}" title="{_e(L("Plan with this option instead"))}">{_e(L("Pick"))}</button>')
 
 
 def _transport(options: list[dict] | None, travelers: int, pickable: bool = False) -> str:
     """Best way to travel (flight, train or bus) plus a side-by-side comparison of the modes."""
     if not options:
-        return render_message("Getting there", "No flights, trains or buses were found for this route.", "bad")
+        return render_message(L("Getting there"), L("No flights, trains or buses were found for this route."), "bad")
     best = options[0]
     label, icon = MODE_LABELS.get(best["mode"], ("Travel", "🧭"))
+    label = L(label)
     user_pick = "Your pick" in (best.get("highlights") or [])
     notes = [h for h in best.get("highlights") or [] if h not in ("Recommended", "Your pick")]
     avail = best.get("availability") or ""
@@ -197,17 +205,17 @@ def _transport(options: list[dict] | None, travelers: int, pickable: bool = Fals
     for o in options:
         picks.setdefault(o["mode"], o)
     rows = "".join(
-        f'<tr class="{"tas-picked" if o is best else ""}"><td>{MODE_LABELS[m][1]} {MODE_LABELS[m][0]}'
-        f'{"<small>★ Recommended</small>" if user_pick and "Recommended" in (o.get("highlights") or []) else ""}</td>'
+        f'<tr class="{"tas-picked" if o is best else ""}"><td>{MODE_LABELS[m][1]} {L(MODE_LABELS[m][0])}'
+        f'{"<small>" + L("★ Recommended") + "</small>" if user_pick and "Recommended" in (o.get("highlights") or []) else ""}</td>'
         f'<td>{_duration(o["duration_min"])}</td><td>{_duration(o["door_to_door_min"])}</td>'
         f'<td><b>{_inr(o["price_inr"])}</b></td>'
-        f'<td>{"✓ Picked" if o is best else _pick_button(o) if pickable else ""}</td></tr>'
+        f'<td>{L("✓ Picked") if o is best else _pick_button(o) if pickable else ""}</td></tr>'
         for m, o in picks.items() if m in MODE_LABELS
     )
     compare = ""
     if len(picks) > 1:
-        compare = ('<table class="tas-compare"><thead><tr><th>Best by mode</th><th>On board</th><th>Door to door</th>'
-                   f'<th>Fare pp</th><th></th></tr></thead><tbody>{rows}</tbody></table>')
+        compare = (f'<table class="tas-compare"><thead><tr><th>{L("Best by mode")}</th><th>{L("On board")}</th>'
+                   f'<th>{L("Door to door")}</th><th>{L("Fare pp")}</th><th></th></tr></thead><tbody>{rows}</tbody></table>')
     alts = "".join(
         f'<li><span>{MODE_LABELS.get(o["mode"], ("", "•"))[1]} {_option_title(o)}</span>'
         f'<span>{_e(_short_date(o["depart"]))} {_e(o["depart"][11:])} · {_duration(o["duration_min"])}</span>'
@@ -216,7 +224,7 @@ def _transport(options: list[dict] | None, travelers: int, pickable: bool = Fals
     )
     return f"""
 <div class="tas-card">
-  <div class="tas-card-head"><span>{icon} {label}</span><span class="tas-pill">{"Your pick" if user_pick else "Best pick"}</span></div>
+  <div class="tas-card-head"><span>{icon} {label}</span><span class="tas-pill">{L("Your pick") if user_pick else L("Best pick")}</span></div>
   <div class="tas-big">{_option_title(best)}</div>
   <div class="tas-muted">{_option_detail(best)}{chip}</div>
   <div class="tas-times">
@@ -224,30 +232,30 @@ def _transport(options: list[dict] | None, travelers: int, pickable: bool = Fals
     <div class="tas-line"><span>{_duration(best["duration_min"])}</span></div>
     <div><b>{_e(best["arrive"][11:])}</b><span class="tas-sub">{_e(_short_date(best["arrive"]))}</span></div>
   </div>
-  <div class="tas-price">{_inr(best["price_inr"])} <span class="tas-sub">per person, one way · {travelers} traveler(s)</span></div>
-  {f'<ul class="tas-why">{"".join(f"<li>{_e(n)}</li>" for n in notes)}</ul>' if notes else ""}
+  <div class="tas-price">{_inr(best["price_inr"])} <span class="tas-sub">{L("per person, one way · {n} traveler(s)", n=travelers)}</span></div>
+  {f'<ul class="tas-why">{"".join(f"<li>{_e(T(n))}</li>" for n in notes)}</ul>' if notes else ""}
   {compare}
-  {f'<details><summary>Other ways to travel</summary><ul class="tas-list">{alts}</ul></details>' if alts else ""}
+  {f'<details><summary>{L("Other ways to travel")}</summary><ul class="tas-list">{alts}</ul></details>' if alts else ""}
 </div>"""
 
 
-def _hotels(hotels: list[dict] | None, nights: int) -> str:
+def _hotels(hotels: list[dict] | None, nights: int, pickable: bool = False) -> str:
     if not hotels:
-        return render_message("Hotel", "No hotels matched your preferences.", "bad")
+        return render_message(L("Hotel"), L("No hotels matched your preferences."), "bad")
     best, rest = hotels[0], hotels[1:4]
     stars = "★" * round(best["rating"]) + "☆" * (5 - round(best["rating"]))
     alts = "".join(
         f'<li><span>{_e(h["name"])}</span><span>{_e(h["area"])} · {h["rating"]}★</span>'
-        f'<b>{_inr(h["price_per_night_inr"])}</b></li>'
+        f'<b>{_inr(h["price_per_night_inr"])}</b>{_hotel_pick_button(h) if pickable else ""}</li>'
         for h in rest
     )
     return f"""
 <div class="tas-card">
-  <div class="tas-card-head"><span>🏨 Hotel</span><span class="tas-pill">Best match</span></div>
+  <div class="tas-card-head"><span>🏨 {L("Hotel")}</span><span class="tas-pill">{L("Best match")}</span></div>
   <div class="tas-big">{_e(best["name"])}</div>
   <div class="tas-muted">📍 {_e(best["area"])} · <span class="tas-stars">{stars}</span> {best["rating"]}</div>
-  <div class="tas-price">{_inr(best["price_per_night_inr"])} <span class="tas-sub">per night · {nights} night(s)</span></div>
-  {f'<details><summary>Other options</summary><ul class="tas-list">{alts}</ul></details>' if alts else ""}
+  <div class="tas-price">{_inr(best["price_per_night_inr"])} <span class="tas-sub">{L("per night · {n} night(s)", n=nights)}</span></div>
+  {f'<details><summary>{L("Other options")}</summary><ul class="tas-list">{alts}</ul></details>' if alts else ""}
 </div>"""
 
 
@@ -257,11 +265,11 @@ def _alerts(alerts: list[dict] | None) -> str:
     items = "".join(
         f'<div class="tas-alert tas-{"warn" if a.get("severity") == "warning" else "info"}">'
         f'<span class="tas-alert-icon">{ALERT_ICONS.get(a.get("kind"), "ℹ️")}</span>'
-        f'<div><b>{_e(str(a.get("kind", "info")).title())}'
-        f'{" · " + _e(a["day"]) if a.get("day") else ""}</b><p>{_e(a["message"])}</p></div></div>'
+        f'<div><b>{_e(L(str(a.get("kind", "info")).title()))}'
+        f'{" · " + _e(a["day"]) if a.get("day") else ""}</b><p>{_e(T(a["message"]))}</p></div></div>'
         for a in alerts
     )
-    return f'<div class="tas-section"><h4>Weather & local info</h4><div class="tas-alerts">{items}</div></div>'
+    return f'<div class="tas-section"><h4>{_e(L("Weather & local info"))}</h4><div class="tas-alerts">{items}</div></div>'
 
 
 def _itinerary(days: list[dict] | None) -> str:
@@ -270,21 +278,22 @@ def _itinerary(days: list[dict] | None) -> str:
     cards = []
     for d in days:
         when = date.fromisoformat(str(d["date"]))
-        acts = "".join(f"<li>{_e(a)}</li>" for a in d.get("activities", [])) or "<li>Free time to explore</li>"
-        cost = f'<span class="tas-pill">{_inr(d.get("est_cost_inr", 0))} pp</span>' if d.get("est_cost_inr") else ""
+        acts = "".join(f"<li>{_e(T(a))}</li>" for a in d.get("activities", [])) or f"<li>{L('Free time to explore')}</li>"
+        cost = f'<span class="tas-pill">{L("{x} pp", x=_inr(d.get("est_cost_inr", 0)))}</span>' if d.get("est_cost_inr") else ""
         cards.append(
-            f'<li class="tas-day"><div class="tas-day-head"><div class="tas-day-num">Day {d["day"]}</div>'
+            f'<li class="tas-day"><div class="tas-day-head"><div class="tas-day-num">{L("Day {n}", n=d["day"])}</div>'
             f'<div class="tas-sub">{when:%a, %d %b}</div>{cost}</div><ul>{acts}</ul></li>'
         )
-    return f'<div class="tas-section"><h4>Day-by-day itinerary</h4><ol class="tas-days">{"".join(cards)}</ol></div>'
+    return f'<div class="tas-section"><h4>{L("Day-by-day itinerary")}</h4><ol class="tas-days">{"".join(cards)}</ol></div>'
 
 
 def _budget(b: dict | None) -> str:
     if not b:
         return ""
     travel = {"train": "Train tickets", "bus": "Bus tickets"}.get(b.get("transport_mode"), "Flights")
-    parts = [(travel, b["flight_inr"], "#1F4E8C"), ("Hotel", b["hotel_inr"], "#8C2F39"),
-             ("Activities", b["activities_inr"], "#2E7D4F"), ("Food & local travel", b.get("food_transport_inr", 0), "#D9A400")]
+    parts = [(L(travel), b["flight_inr"], "#1F4E8C"), (L("Hotel"), b["hotel_inr"], "#8C2F39"),
+             (L("Activities"), b["activities_inr"], "#2E7D4F"),
+             (L("Food & local travel"), b.get("food_transport_inr", 0), "#D9A400")]
     total = b["total_inr"] or 1
     bar = "".join(f'<span style="width:{v / total * 100:.1f}%;background:{c}" title="{_e(n)}"></span>' for n, v, c in parts if v)
     rows = "".join(
@@ -292,17 +301,17 @@ def _budget(b: dict | None) -> str:
     )
     verdict = ""
     if b.get("status") == "WITHIN_BUDGET":
-        verdict = f'<div class="tas-verdict tas-ok">Within budget · {_inr(b["difference_inr"])} to spare</div>'
+        verdict = f'<div class="tas-verdict tas-ok">{L("Within budget · {x} to spare", x=_inr(b["difference_inr"]))}</div>'
     elif b.get("status") == "OVER_BUDGET":
-        verdict = f'<div class="tas-verdict tas-bad">Over budget by {_inr(b["difference_inr"])}</div>'
-    tips = "".join(f"<li>{_e(s)}</li>" for s in b.get("suggestions") or [])
+        verdict = f'<div class="tas-verdict tas-bad">{L("Over budget by {x}", x=_inr(b["difference_inr"]))}</div>'
+    tips = "".join(f"<li>{_e(T(s))}</li>" for s in b.get("suggestions") or [])
     return f"""
-<div class="tas-section"><h4>Cost breakdown</h4><div class="tas-card">
-  <div class="tas-total"><span>Estimated total</span><b>{_inr(b["total_inr"])}</b></div>
+<div class="tas-section"><h4>{L("Cost breakdown")}</h4><div class="tas-card">
+  <div class="tas-total"><span>{L("Estimated total")}</span><b>{_inr(b["total_inr"])}</b></div>
   <div class="tas-bar">{bar}</div>
   <ul class="tas-legend">{rows}</ul>
   {verdict}
-  {f'<div class="tas-tips"><b>💡 Ways to save</b><ul>{tips}</ul></div>' if tips else ""}
+  {f'<div class="tas-tips"><b>💡 {L("Ways to save")}</b><ul>{tips}</ul></div>' if tips else ""}
 </div></div>"""
 
 
@@ -316,13 +325,30 @@ def _agents(results: dict) -> str:
         tone = {"ok": "ok", "partial": "warn", "error": "bad"}.get(status, "neutral")
         note = " · simulated data" if r.get("is_mock") else ""
         tip = "; ".join(r.get("errors") or []) or f"{status}{note}"
-        pills.append(f'<span class="tas-agent tas-{tone}" title="{_e(tip)}">{icon} {_e(label)}'
-                     f'{"<small>sim</small>" if r.get("is_mock") else ""}</span>')
+        pills.append(f'<span class="tas-agent tas-{tone}" title="{_e(tip)}">{icon} {_e(L(label))}'
+                     f'{"<small>" + L("sim") + "</small>" if r.get("is_mock") else ""}</span>')
     return f'<div class="tas-agents">{"".join(pills)}</div>'
 
 
-def render_plan(out: dict, request: dict | None = None) -> str:
-    """The full dashboard for a planned trip (output of ``service.plan``)."""
+def _plan_texts(out: dict) -> list[str]:
+    """Agent-written text on the dashboard, to translate in one go."""
+    results = out.get("results") or {}
+    texts = [h for o in (_data(results, "transport") or [])[:1] for h in o.get("highlights") or []]
+    texts += [a.get("message", "") for a in _data(results, "weather") or []]
+    texts += [x for d in _data(results, "itinerary") or [] for x in d.get("activities", [])]
+    texts += list((_data(results, "budget") or {}).get("suggestions") or [])
+    return texts + ([out["answer"]] if out.get("answer") else [])
+
+
+def render_plan(out: dict, request: dict | None = None, language: str | None = None) -> str:
+    """The full dashboard for a planned trip (output of ``service.plan``), in ``language``."""
+    with i18n.use(language or i18n.current()):
+        if i18n.current() != i18n.DEFAULT:
+            i18n.translate(_plan_texts(out))
+        return _render_plan(out, request)
+
+
+def _render_plan(out: dict, request: dict | None = None) -> str:
     results = out.get("results") or {}
     flights, hotels = _data(results, "flights"), _data(results, "hotels")
     budget = _data(results, "budget")
@@ -340,13 +366,13 @@ def render_plan(out: dict, request: dict | None = None) -> str:
     options = _data(results, "transport")
     pickable = out.get("status") == "AWAITING_APPROVAL"
     getting_there = _transport(options, travelers, pickable) if options or "transport" in results else _flights(flights, travelers)
-    html.append(f'<div class="tas-grid">{getting_there}{_hotels(hotels, nights)}</div>')
+    html.append(f'<div class="tas-grid">{getting_there}{_hotels(hotels, nights, pickable)}</div>')
     html.append(_itinerary(_data(results, "itinerary")))
     html.append(_alerts(_data(results, "weather")))
     html.append(_budget(budget))
     if out.get("answer"):
-        html.append('<details class="tas-card tas-summary"><summary>📝 Orchestrator summary (plain text)</summary>'
-                    f'<pre>{_e(out["answer"])}</pre></details>')
+        html.append(f'<details class="tas-card tas-summary"><summary>📝 {L("Orchestrator summary (plain text)")}</summary>'
+                    f'<pre>{_e(T(out["answer"]))}</pre></details>')
     return f'<div class="tas-plan">{"".join(html)}</div>'
 
 
@@ -355,10 +381,10 @@ def chat_reply(out: dict, request: dict | None, language: str | None = None) -> 
     results = out.get("results") or {}
     b = _data(results, "budget")
     where = f"**{request['origin']} → {request['destination']}**" if request else "your trip"
-    if request and out.get("changed"):
-        days = (date.fromisoformat(str(request["end_date"])) - date.fromisoformat(str(request["start_date"]))).days + 1
-        where += f" ({days} days, {request['travelers']} traveler(s))"
     lines = [i18n.t("updated" if out.get("changed") else "ready", language, where=where)]
+    if out.get("changed") and out.get("changes"):
+        i18n.translate(out["changes"], language)
+        lines[0] += " " + i18n.t("changed", language, what=", ".join(T(c, language) for c in out["changes"]))
     if b:
         diff = _inr(b.get("difference_inr"))
         lines.append(i18n.t("total", language, total=_inr(b["total_inr"])) + (
@@ -369,48 +395,52 @@ def chat_reply(out: dict, request: dict | None, language: str | None = None) -> 
     return "\n\n".join(lines)
 
 
-def render_bookings(bookings: list[dict] | None) -> str:
+def render_bookings(bookings: list[dict] | None, language: str | None = None) -> str:
     """The signed-in user's booking history, newest first."""
-    if not bookings:
-        return render_message("No bookings yet", "Trips you approve and book show up here, so you can find them later.", "neutral")
-    items = []
-    for b in bookings:
-        label, icon = MODE_LABELS.get(b.get("mode"), ("Travel", "🧭"))
-        try:
-            dates = f'{_short_date(b["start_date"])} – {date.fromisoformat(b["end_date"]):%d %b %Y}'
-        except (KeyError, TypeError, ValueError):
-            dates = ""
-        total = f'<b>{_inr(b["total_inr"])}</b>' if b.get("total_inr") is not None else ""
-        items.append(f"""
+    with i18n.use(language or i18n.current()):
+        if not bookings:
+            return render_message(L("No bookings yet"), L("Trips you approve and book show up here, so you can find them later."),
+                                  "neutral")
+        items = []
+        for b in bookings:
+            label, icon = MODE_LABELS.get(b.get("mode"), ("Travel", "🧭"))
+            try:
+                dates = f'{_short_date(b["start_date"])} – {date.fromisoformat(b["end_date"]):%d %b %Y}'
+            except (KeyError, TypeError, ValueError):
+                dates = ""
+            total = f'<b>{_inr(b["total_inr"])}</b>' if b.get("total_inr") is not None else ""
+            items.append(f"""
 <li class="tas-booking">
   <div class="tas-booking-head"><b>{_e(b.get("origin", ""))} → {_e(b.get("destination", ""))}</b>{total}</div>
-  <div class="tas-muted">{_e(dates)} · {_e(b.get("travelers", 1))} traveler(s) · Ref {_e(b.get("reference") or "—")}</div>
-  <div class="tas-sub">{icon} {_e(b.get("travel") or label)}{" · 🏨 " + _e(b["hotel"]) if b.get("hotel") else ""}</div>
+  <div class="tas-muted">{_e(dates)} · {_e(L("{n} traveler(s)", n=b.get("travelers", 1)))} · {_e(L("Ref"))} {_e(b.get("reference") or "—")}</div>
+  <div class="tas-sub">{icon} {_e(b.get("travel") or L(label))}{" · 🏨 " + _e(b["hotel"]) if b.get("hotel") else ""}</div>
 </li>""")
-    return (f'<div class="tas-card"><h4 class="tas-h4">🧳 Your bookings ({len(bookings)})</h4>'
-            f'<ul class="tas-list tas-bookings">{"".join(items)}</ul>'
-            '<p class="tas-sub">Demo bookings: no payment was taken and no real tickets were issued.</p></div>')
+        return (f'<div class="tas-card"><h4 class="tas-h4">🧳 {_e(L("Your bookings ({n})", n=len(bookings)))}</h4>'
+                f'<ul class="tas-list tas-bookings">{"".join(items)}</ul>'
+                f'<p class="tas-sub">{_e(L("Demo bookings: no payment was taken and no real tickets were issued."))}</p></div>')
 
 
-def render_booking(out: dict) -> str:
-    if out.get("status") == "REJECTED":
-        return render_message("Booking cancelled", "Nothing was booked. Change the details and plan again whenever you like.", "neutral")
-    b = out.get("booking") or {}
-    mode = b.get("mode") or ("flight" if b.get("flight") else None)
-    label, icon = MODE_LABELS.get(mode, ("Travel", "🧭"))
-    travel = b.get("travel") or b.get("flight") or "—"
-    return f"""
+def render_booking(out: dict, language: str | None = None) -> str:
+    with i18n.use(language or i18n.current()):
+        if out.get("status") == "REJECTED":
+            return render_message(L("Booking cancelled"),
+                                  L("Nothing was booked. Change the details and plan again whenever you like."), "neutral")
+        b = out.get("booking") or {}
+        mode = b.get("mode") or ("flight" if b.get("flight") else None)
+        label, icon = MODE_LABELS.get(mode, ("Travel", "🧭"))
+        travel = b.get("travel") or b.get("flight") or "—"
+        return f"""
 <div class="tas-card tas-confirm">
   <div class="tas-confirm-icon">🎉</div>
-  <h3>You're all set!</h3>
-  <p class="tas-muted">Booking reference</p>
+  <h3>{_e(L("You're all set!"))}</h3>
+  <p class="tas-muted">{_e(L("Booking reference"))}</p>
   <div class="tas-ref">{_e(b.get("reference", "—"))}</div>
   <ul class="tas-list">
-    <li><span>{icon} {label}</span><b>{_e(travel)}</b></li>
-    <li><span>🏨 Hotel</span><b>{_e(b.get("hotel") or "—")}</b></li>
-    <li><span>Status</span><b>{_e(b.get("status", ""))}</b></li>
+    <li><span>{icon} {_e(L(label))}</span><b>{_e(travel)}</b></li>
+    <li><span>🏨 {_e(L("Hotel"))}</span><b>{_e(b.get("hotel") or "—")}</b></li>
+    <li><span>{_e(L("Status"))}</span><b>{_e(b.get("status", ""))}</b></li>
   </ul>
-  <p class="tas-sub">This is a demo booking: no payment was taken and no real ticket was issued.</p>
+  <p class="tas-sub">{_e(L("This is a demo booking: no payment was taken and no real ticket was issued."))}</p>
 </div>"""
 
 
@@ -440,37 +470,111 @@ def _user(request: gr.Request | None) -> str | None:
     return getattr(request, "username", None) if request is not None else None
 
 
+HEADER_TEXT = ("Plan a trip within India. Seven agents compare flights, trains and buses, pick a hotel, check the weather "
+               "and build a day-by-day plan with a budget. Nothing is booked until you approve it.")
+APPROVAL_TEXT = ("All agents have finished. Booking is the only step that commits anything, so it waits for you. "
+                 "Check the plan below, then approve or reject it.")
+
+
+def render_header(language: str | None = None) -> str:
+    return f"""
+<header class="tas-header">
+  <div class="tas-brand"><span>Travel Tutor</span></div>
+  <p>{_e(L(HEADER_TEXT, language))}</p>
+</header>"""
+
+
+def render_approval_text(language: str | None = None) -> str:
+    return (f'<div class="tas-approval-text"><b>{_e(L("Review before booking", language))}</b>'
+            f'<p>{_e(L(APPROVAL_TEXT, language))}</p></div>')
+
+
+def render_footer(language: str | None = None) -> str:
+    return (f'<div class="tas-footer">{_e(L("Flights, trains, buses and hotels use simulated data · Weather from Open-Meteo · REST API at", language))} '
+            '<a href="/docs" target="_blank">/docs</a></div>')
+
+
 def build_demo(agent_app, user_data=None) -> gr.Blocks:
-    """``user_data`` (a ``userdata.UserData``) keeps each user's booking history and language."""
+    """``user_data`` (a ``userdata.UserData``) keeps each user's booking history and language.
+
+    ``view`` remembers what the trip panel shows, so a language change can draw it again at once.
+    """
     cities = sorted(CITIES)
     default_start = date.today() + timedelta(days=30)
 
-    def bookings_html(request: gr.Request | None) -> str:
+    def bookings_html(request: gr.Request | None, language: str | None = None) -> str:
         user = _user(request)
         if not user or user_data is None:
-            return render_bookings([])
+            return render_bookings([], language)
         try:
-            return render_bookings(user_data.bookings(user))
+            return render_bookings(user_data.bookings(user), language)
         except Exception as exc:  # noqa: BLE001 - the planner still works without the history
             return render_message("Could not load your bookings", str(exc), "bad")
 
-    def on_load(request: gr.Request):
-        user = _user(request)
+    def plan_view(out: dict, req: dict | None) -> dict:
+        return {"kind": "plan", "out": out, "req": req, "status": out["status"]}
+
+    def render_view(view: dict | None, language: str):
+        """(dashboard, status badge) for ``view`` in ``language``; gr.update() keeps what is shown."""
+        view = view or {"kind": "empty", "status": "READY"}
+        status = render_status(view.get("status", "READY"), language)
+        if view["kind"] == "plan":
+            return render_plan(view["out"], view["req"], language), status
+        if view["kind"] == "booking":
+            return render_booking(view["out"], language), status
+        if view["kind"] == "empty":
+            return render_empty(language), status
+        return gr.update(), status
+
+    def translate_chat(history: list, language: str) -> list:
+        """Assistant messages in ``language`` (Gemini; text stays as it is when there is no key)."""
+        if not history:
+            return history
+        originals = [i18n.original(_text(m)) if isinstance(m, dict) and m.get("role") == "assistant" else None
+                     for m in history]
+        i18n.translate([o for o in originals if o and o != WORKING], language)
+        return [{"role": "assistant", "content": T(o, language)} if o and o != WORKING else m
+                for m, o in zip(history, originals)]
+
+    def language_outputs(language: str, view: dict | None, history: list, request: gr.Request | None):
+        panel, status = render_view(view, language)
+        return (
+            render_header(language), render_account(request, language), gr.update(label=L("Reply language", language)),
+            gr.update(label=L("💬 Chat", language)), gr.update(label=L("📝 Form", language)),
+            gr.update(label=L("🧳 My bookings", language)),
+            translate_chat(history, language),
+            gr.update(placeholder=L("Where, when, how long, who and budget…", language)),
+            gr.update(value=L("Send", language)),
+            gr.update(label=L("From", language)), gr.update(label=L("To", language)),
+            gr.update(label=L("Start date", language)), gr.update(label=L("End date", language)),
+            gr.update(label=L("Travelers", language)), gr.update(label=L("Total budget (₹)", language)),
+            gr.update(label=L("Preferences", language)), gr.update(value=L("Plan my trip", language)),
+            bookings_html(request, language), gr.update(value=L("Refresh", language)),
+            gr.update(value=L("Start over", language)),
+            f"<h3 class='tas-h'>{_e(L('Your trip', language))}</h3>", status, render_approval_text(language),
+            gr.update(value=L("Approve & book", language)), gr.update(value=L("Reject", language)),
+            panel, render_footer(language),
+        )
+
+    def on_load(view, history, request: gr.Request):
         language = i18n.DEFAULT
+        user = _user(request)
         if user and user_data is not None:
             try:
                 language = user_data.language(user)
             except Exception:  # noqa: BLE001
                 pass
-        return render_account(request), gr.update(value=language), bookings_html(request)
+        return (gr.update(value=language), *language_outputs(language, view, history, request))
 
-    def on_language(language, request: gr.Request):
+    def on_language(language, view, history, request: gr.Request):
+        language = i18n.normalize(language)
         user = _user(request)
         if user and user_data is not None:
             try:
                 user_data.set_language(user, language)
             except Exception:  # noqa: BLE001 - still used for this session
                 pass
+        return language_outputs(language, view, history, request)
 
     def waiting(thread) -> bool:
         return bool(thread) and "book" in (agent_app.get_state({"configurable": {"thread_id": thread}}).next or ())
@@ -483,9 +587,12 @@ def build_demo(agent_app, user_data=None) -> gr.Blocks:
                               budget_inr=float(budget) if budget else None, raw_message=prefs or "")
         except Exception as exc:  # noqa: BLE001 - show validation problems to the user
             msg = str(exc).split("\n")[-1] if "validation" in str(exc) else str(exc)
-            return thread, render_message("Please check the trip details", msg, "bad"), render_status("ERROR"), _approval_visible("ERROR")
+            return (thread, render_message("Please check the trip details", msg, "bad"), render_status("ERROR", language),
+                    _approval_visible("ERROR"), {"kind": "html", "status": "ERROR"})
         out = plan(agent_app, thread, req, language=language)
-        return thread, render_plan(out, req.model_dump(mode="json")), render_status(out["status"]), _approval_visible(out["status"])
+        req_json = req.model_dump(mode="json")
+        return (thread, render_plan(out, req_json, language), render_status(out["status"], language),
+                _approval_visible(out["status"]), plan_view(out, req_json))
 
     def on_echo(message, history):
         """Show the user's message straight away, with a placeholder reply, before the agents run."""
@@ -495,10 +602,13 @@ def build_demo(agent_app, user_data=None) -> gr.Blocks:
         return "", (history or []) + [{"role": "user", "content": message},
                                       {"role": "assistant", "content": WORKING}], message
 
-    def on_chat(message, history, thread, dashboard, language, request: gr.Request):
+    def say(history, text):
+        history.append({"role": "assistant", "content": text})
+
+    def on_chat(message, history, thread, dashboard, language, view, request: gr.Request):
         message = (message or "").strip()
         if not message:
-            return history, thread, dashboard, gr.update(), gr.update(), gr.update()
+            return history, thread, dashboard, gr.update(), gr.update(), gr.update(), view
         thread = thread if thread and thread.startswith("chat-") else _new_thread("chat")
         history = [m for m in (history or []) if _text(m) != WORKING]
         if not history or _text(history[-1]) != message:
@@ -507,72 +617,75 @@ def build_demo(agent_app, user_data=None) -> gr.Blocks:
         status = out["status"]
         mine = gr.update()
         if status == "NEEDS_INFO":
-            history.append({"role": "assistant", "content": out["answer"]})
+            say(history, out["answer"])
             panel = dashboard
             if waiting(thread):  # a plan is still waiting for approval: keep its badge and buttons
                 status = "AWAITING_APPROVAL"
+            view = {**(view or {"kind": "empty"}), "status": status}
         elif status in ("BOOKED", "REJECTED"):
-            history.append({"role": "assistant", "content": i18n.t("booked" if status == "BOOKED" else "cancelled", language)})
-            panel, thread = render_booking(out), _new_thread("chat")
+            say(history, i18n.t("booked" if status == "BOOKED" else "cancelled", language))
+            panel, thread = render_booking(out, language), _new_thread("chat")
+            view = {"kind": "booking", "out": out, "status": status}
             if status == "BOOKED":
-                mine = bookings_html(request)
+                mine = bookings_html(request, language)
         else:
             req = _request_from_state(agent_app, thread)
-            history.append({"role": "assistant", "content": chat_reply(out, req, language)})
-            panel = render_plan(out, req)
-        return history, thread, panel, render_status(status), _approval_visible(status), mine
+            say(history, chat_reply(out, req, language))
+            panel = render_plan(out, req, language)
+            view = plan_view(out, req)
+        return history, thread, panel, render_status(status, language), _approval_visible(status), mine, view
 
-    def on_pick(thread, service_no, history):
+    def on_pick(thread, service_no, history, language, view):
         try:
             out = pick(agent_app, thread, (service_no or "").strip())
         except ValueError as exc:
-            return render_message("Could not switch", str(exc), "bad"), gr.update(), gr.update(), history
+            return render_message("Could not switch", str(exc), "bad"), gr.update(), gr.update(), history, view
         req = _request_from_state(agent_app, thread)
-        best = (_data(out["results"], "transport") or [{}])[0]
-        label = MODE_LABELS.get(best.get("mode"), ("travel option", ""))[0].lower()
         b = _data(out["results"], "budget") or {}
-        note = (f"Switched to the {label} {best.get('service_no', '')}. "
-                f"New estimated total: **{_inr(b.get('total_inr'))}**. Approve when you're happy.")
+        if (service_no or "").startswith("hotel:"):
+            note = f"🏨 {(_data(out['results'], 'hotels') or [{}])[0].get('name', '')}"
+        else:
+            best = (_data(out["results"], "transport") or [{}])[0]
+            icon = MODE_LABELS.get(best.get("mode"), ("", "🧭"))[1]
+            note = f"{icon} {best.get('service_no', '')}"
+        note += " · " + i18n.t("total", language, total=_inr(b.get("total_inr"))) + "."
         history = (history or []) + [{"role": "assistant", "content": note}]
-        return render_plan(out, req), render_status(out["status"]), _approval_visible(out["status"]), history
+        return (render_plan(out, req, language), render_status(out["status"], language), _approval_visible(out["status"]),
+                history, plan_view(out, req))
 
-    def on_decide(thread, approved, history, request: gr.Request | None = None):
+    def on_decide(thread, approved, history, language, request: gr.Request | None = None):
         try:
             out = decide(agent_app, thread, approved, user=_user(request), store=user_data)
         except ValueError as exc:
-            return (thread, render_message("Nothing to approve", str(exc), "bad"), render_status("ERROR"),
-                    _approval_visible("ERROR"), history, gr.update())
-        word = "approved" if approved else "rejected"
-        history = (history or []) + [{"role": "assistant", "content": f"You {word} the plan. " +
-                                      ("Booking confirmed!" if approved else "Nothing was booked.")}]
-        return (_new_thread("chat"), render_booking(out), render_status(out["status"]), _approval_visible(out["status"]),
-                history, bookings_html(request) if approved else gr.update())
+            return (thread, render_message("Nothing to approve", str(exc), "bad"), render_status("ERROR", language),
+                    _approval_visible("ERROR"), history, gr.update(), {"kind": "html", "status": "ERROR"})
+        history = (history or []) + [{"role": "assistant", "content": i18n.t("booked" if approved else "cancelled", language)}]
+        return (_new_thread("chat"), render_booking(out, language), render_status(out["status"], language),
+                _approval_visible(out["status"]), history, bookings_html(request, language) if approved else gr.update(),
+                {"kind": "booking", "out": out, "status": out["status"]})
 
-    def on_approve(thread, history, request: gr.Request):
-        return on_decide(thread, True, history, request)
+    def on_approve(thread, history, language, request: gr.Request):
+        return on_decide(thread, True, history, language, request)
 
-    def on_reject(thread, history, request: gr.Request):
-        return on_decide(thread, False, history, request)
+    def on_reject(thread, history, language, request: gr.Request):
+        return on_decide(thread, False, history, language, request)
 
-    def on_reset():
-        return _new_thread("chat"), [], render_empty(), render_status("READY"), _approval_visible("READY")
+    def on_reset(language):
+        return (_new_thread("chat"), [], render_empty(language), render_status("READY", language), _approval_visible("READY"),
+                {"kind": "empty", "status": "READY"})
 
     with gr.Blocks(title="Travel Tutor · AI trip planner") as demo:
         thread = gr.State("")
         pending = gr.State("")
+        view = gr.State({"kind": "empty", "status": "READY"})
         account = gr.HTML("", elem_classes="tas-account")
-        gr.HTML("""
-<header class="tas-header">
-  <div class="tas-brand"><span>Travel Tutor</span></div>
-  <p>Plan a trip within India. Seven agents compare flights, trains and buses, pick a hotel, check the weather
-     and build a day-by-day plan with a budget. Nothing is booked until you approve it.</p>
-</header>""")
+        header = gr.HTML(render_header())
         with gr.Row(equal_height=False):
             with gr.Column(scale=4, min_width=360, elem_classes="tas-left"):
                 language = gr.Dropdown([(i18n.NATIVE[n], n) for n in i18n.LANGUAGES], value=i18n.DEFAULT,
                                        label="Reply language", elem_classes="tas-language")
                 with gr.Tabs():
-                    with gr.Tab("💬 Chat"):
+                    with gr.Tab("💬 Chat") as chat_tab:
                         chatbot = gr.Chatbot(
                             height=420, show_label=False, layout="bubble", feedback_options=None, group_consecutive_messages=False,
                             buttons=[], elem_classes="tas-chat",
@@ -584,7 +697,7 @@ def build_demo(agent_app, user_data=None) -> gr.Blocks:
                                              show_label=False, scale=5, autofocus=True, container=False)
                             send = gr.Button("Send", variant="primary", scale=1, min_width=80)
                         gr.Examples(EXAMPLES, inputs=box, label="Try an example")
-                    with gr.Tab("📝 Form"):
+                    with gr.Tab("📝 Form") as form_tab:
                         with gr.Row():
                             origin = gr.Dropdown(cities, value="Hyderabad", label="From")
                             dest = gr.Dropdown(cities, value="Goa", label="To")
@@ -599,17 +712,16 @@ def build_demo(agent_app, user_data=None) -> gr.Blocks:
                                            value="Relaxed veg trip, love beaches and food",
                                            placeholder="Food, pace, interests, hotel class, by train / bus / flight...")
                         plan_btn = gr.Button("Plan my trip", variant="primary", size="lg")
-                    with gr.Tab("🧳 My bookings"):
+                    with gr.Tab("🧳 My bookings") as book_tab:
                         bookings = gr.HTML(render_bookings([]))
                         refresh = gr.Button("Refresh", variant="secondary", size="sm")
                 reset = gr.Button("Start over", variant="secondary", size="sm")
             with gr.Column(scale=6, min_width=420, elem_classes="tas-right"):
                 with gr.Row(elem_classes="tas-right-head"):
-                    gr.HTML("<h3 class='tas-h'>Your trip</h3>")
+                    your_trip = gr.HTML("<h3 class='tas-h'>Your trip</h3>")
                     status = gr.HTML(render_status("READY"))
                 with gr.Column(visible=False, elem_classes="tas-approval") as approval:
-                    gr.HTML("""<div class="tas-approval-text"><b>Review before booking</b>
-<p>All agents have finished. Booking is the only step that commits anything, so it waits for you. Check the plan below, then approve or reject it.</p></div>""")
+                    approval_text = gr.HTML(render_approval_text())
                     with gr.Row():
                         approve_btn = gr.Button("Approve & book", variant="primary")
                         reject_btn = gr.Button("Reject", variant="stop")
@@ -620,38 +732,45 @@ def build_demo(agent_app, user_data=None) -> gr.Blocks:
                                         container=False)
                 pick_btn = gr.Button("pick", elem_id="tas-pick-btn", elem_classes="tas-hidden")
 
-        gr.HTML('<div class="tas-footer">Flights, trains, buses and hotels use simulated data · Weather from Open-Meteo · '
-                'REST API at <a href="/docs" target="_blank">/docs</a></div>')
+        footer = gr.HTML(render_footer())
 
         # Every action: dim the trip panel and show "Agents working" at once (BUSY_ON), run the agents
         # without Gradio's grey "processing" overlay, then undim (BUSY_OFF). `.then` runs even after an error.
         quiet = dict(show_progress="hidden")
-        loading = dict(fn=lambda: render_status("PLANNING"), outputs=status, js=BUSY_ON, **quiet)
+        loading = dict(fn=lambda lang: render_status("PLANNING", lang), inputs=language, outputs=status, js=BUSY_ON, **quiet)
         plan_btn.click(**loading).then(
-            on_plan, [thread, origin, dest, start, end, travelers, budget, prefs, language], [thread, dashboard, status, approval],
-            **quiet).then(None, js=BUSY_OFF_SCROLL)
+            on_plan, [thread, origin, dest, start, end, travelers, budget, prefs, language],
+            [thread, dashboard, status, approval, view], **quiet).then(None, js=BUSY_OFF_SCROLL)
         for trigger in (box.submit, send.click):
             trigger(on_echo, [box, chatbot], [box, chatbot, pending], queue=False, **quiet).then(**loading).then(
-                on_chat, [pending, chatbot, thread, dashboard, language], [chatbot, thread, dashboard, status, approval, bookings],
-                **quiet).then(None, js=BUSY_OFF)
-        pick_btn.click(**loading).then(on_pick, [thread, pick_input, chatbot], [dashboard, status, approval, chatbot],
-                                       **quiet).then(None, js=BUSY_OFF)
+                on_chat, [pending, chatbot, thread, dashboard, language, view],
+                [chatbot, thread, dashboard, status, approval, bookings, view], **quiet).then(None, js=BUSY_OFF)
+        pick_btn.click(**loading).then(on_pick, [thread, pick_input, chatbot, language, view],
+                                       [dashboard, status, approval, chatbot, view], **quiet).then(None, js=BUSY_OFF)
         for btn, fn in ((approve_btn, on_approve), (reject_btn, on_reject)):
-            btn.click(**loading).then(fn, [thread, chatbot], [thread, dashboard, status, approval, chatbot, bookings],
+            btn.click(**loading).then(fn, [thread, chatbot, language],
+                                      [thread, dashboard, status, approval, chatbot, bookings, view],
                                       **quiet).then(None, js=BUSY_OFF)
-        reset.click(on_reset, None, [thread, chatbot, dashboard, status, approval])
-        language.input(on_language, language, None)
-        refresh.click(bookings_html, None, bookings)
-        demo.load(on_load, None, [account, language, bookings])
+        reset.click(on_reset, language, [thread, chatbot, dashboard, status, approval, view])
+        translated = [header, account, language, chat_tab, form_tab, book_tab, chatbot, box, send, origin, dest, start, end,
+                      travelers, budget, prefs, plan_btn, bookings, refresh, reset, your_trip, status, approval_text,
+                      approve_btn, reject_btn, dashboard, footer]
+        language.input(on_language, [language, view, chatbot], translated, **quiet)
+        def on_refresh(lang, request: gr.Request):
+            return bookings_html(request, lang)
+
+        refresh.click(on_refresh, language, bookings)
+        demo.load(on_load, [view, chatbot], [language] + translated)
     return demo
 
 
-def render_account(request: gr.Request) -> str:
+def render_account(request: gr.Request, language: str | None = None) -> str:
     """'Signed in as …' with a sign-out link (the user comes from the login cookie, see auth.py)."""
     user = getattr(request, "username", None)
     if not user:
         return ""
-    return f'<div class="tas-account-bar">Signed in as <b>{_e(user)}</b> · <a href="/logout">Sign out</a></div>'
+    return (f'<div class="tas-account-bar">{_e(L("Signed in as", language))} <b>{_e(user)}</b> · '
+            f'<a href="/logout">{_e(L("Sign out", language))}</a></div>')
 
 
 def _request_from_state(agent_app, thread: str) -> dict | None:

@@ -164,3 +164,49 @@ def test_booking_saved_to_history(app, request_goa, tmp_path):
     assert store.bookings("ravi") == []
     assert store.language("asha") == "English" and store.set_language("asha", "తెలుగు (Telugu)") == "Telugu"
     assert store.language("asha") == "Telugu"
+
+
+def _top(out, agent):
+    return out["results"][agent]["data"][0]
+
+
+def test_chat_changes_anything_the_user_asks(app):
+    from travel_agents.service import chat
+
+    out = chat(app, "e1", "Hyderabad to Goa on 10 Jan 2027 for 3 days, 2 people, budget 40k, love beaches")
+    assert out["status"] == "AWAITING_APPROVAL"
+    prefs = lambda o: o["results"]["preferences"]["data"]  # noqa: E731
+
+    out = chat(app, "e1", "make it vegetarian")
+    assert prefs(out)["food"] == "veg" and "beach" in prefs(out)["interests"] and out["changes"] == ["veg food"]
+    out = chat(app, "e1", "switch to train")
+    assert prefs(out)["travel_mode"] == "train" and _top(out, "transport")["mode"] == "train"
+    assert prefs(out)["food"] == "veg"  # earlier change kept
+    out = chat(app, "e1", "luxury hotel please")
+    assert prefs(out)["hotel_class"] == "luxury" and "luxury hotel" in out["changes"]
+    out = chat(app, "e1", "skip beaches, add history")
+    assert "beach" in prefs(out)["avoid"] and "history" in prefs(out)["interests"] and "beach" not in prefs(out)["interests"]
+    out = chat(app, "e1", "change destination to Jaipur, budget 80k")
+    req = app.get_state({"configurable": {"thread_id": "e1"}}).values["request"]
+    assert (req.origin, req.destination, req.budget_inr, req.travelers) == ("Hyderabad", "Jaipur", 80000, 2)
+    assert out["changes"] == ["to Jaipur", "budget ₹80,000"]
+
+
+def test_chat_picks_a_hotel_by_name(app):
+    from travel_agents.service import chat
+
+    out = chat(app, "e2", "Hyderabad to Goa on 10 Jan 2027 for 3 days, 2 people")
+    other = out["results"]["hotels"]["data"][1]["name"]
+    out = chat(app, "e2", f"change the hotel to {other}")
+    assert _top(out, "hotels")["name"] == other and out["changes"] == [f"hotel: {other}"]
+    assert out["status"] == "AWAITING_APPROVAL"
+    assert chat(app, "e2", "approve")["booking"]["hotel"] == other
+
+
+def test_chat_says_when_it_cannot_tell_what_to_change(app):
+    from travel_agents.service import chat
+
+    chat(app, "e3", "Delhi to Jaipur on 20 Feb 2027 for 2 days")
+    out = chat(app, "e3", "hmm looks nice", language="Hindi")
+    assert out["status"] == "NEEDS_INFO" and "बदल" in out["answer"]
+    assert "book" in app.get_state({"configurable": {"thread_id": "e3"}}).next  # plan still waiting

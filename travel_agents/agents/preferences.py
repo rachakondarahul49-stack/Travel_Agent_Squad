@@ -64,9 +64,9 @@ def parse_keywords(message: str) -> Preferences:
     elif _has(text, ["veg", "vegetarian", "vegan"]):
         food = "veg"
 
-    if _has(text, ["luxury", "5 star", "five star", "premium"]):
+    if _has(text, ["luxury", "5 star", "five star", "premium", "better hotel", "nicer hotel", "upgrade"]):
         hotel_class = "luxury"
-    elif _has(text, ["cheap", "backpack", "hostel", "low cost", "on a budget", "budget trip", "budget hotel", "budget stay"]):
+    elif _has(text, ["cheap", "less expensive", "backpack", "hostel", "low cost", "on a budget", "budget trip", "budget hotel", "budget stay"]):
         hotel_class = "budget"
     else:
         hotel_class = "mid"
@@ -90,12 +90,14 @@ def parse_keywords(message: str) -> Preferences:
                        nonstop_only=nonstop, avoid=avoid, travel_mode=parse_travel_mode(text))
 
 
+_SWITCH = r"\b(switch|change|go|travel|move)( it)? (to|by|via) (a |the )?"
+
 TRAVEL_MODES = {
-    "train": [r"\bby (train|rail)\b", r"\btrains? only\b", r"\btrain (journey|trip|ride|travel)\b", r"\birctc\b",
+    "train": [_SWITCH + r"(train|rail)", r"\bby (train|rail)\b", r"\btrains? only\b", r"\btrain (journey|trip|ride|travel)\b", r"\birctc\b",
               r"\b(take|prefer|want) (a |the )?train\b", r"\brajdhani\b", r"\bvande bharat\b", r"\bshatabdi\b"],
-    "bus": [r"\bby (road|bus)\b", r"\bbus(es)? only\b", r"\b(sleeper|volvo|overnight) bus\b",
+    "bus": [_SWITCH + r"bus", r"\bby (road|bus)\b", r"\bbus(es)? only\b", r"\b(sleeper|volvo|overnight) bus\b",
             r"\b(take|prefer|want) (a |the )?bus\b"],
-    "flight": [r"\bby (air|flight|plane)\b", r"\bflights? only\b", r"\b(want|prefer) to fly\b", r"\bfly(ing)? (there|to)\b",
+    "flight": [_SWITCH + r"(flight|plane|air)", r"\bby (air|flight|plane)\b", r"\bflights? only\b", r"\b(want|prefer) to fly\b", r"\bfly(ing)? (there|to)\b",
                r"\bnon-?stop flights?\b", r"\bdirect flights?\b"],
 }
 
