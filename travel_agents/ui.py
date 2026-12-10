@@ -16,6 +16,7 @@ from typing import Any
 
 import gradio as gr
 
+from travel_agents import i18n
 from travel_agents.contracts import TripRequest
 from travel_agents.data.destinations import CITIES
 from travel_agents.service import chat, decide, pick, plan
@@ -349,20 +350,46 @@ def render_plan(out: dict, request: dict | None = None) -> str:
     return f'<div class="tas-plan">{"".join(html)}</div>'
 
 
-def chat_reply(out: dict, request: dict | None) -> str:
-    """Short chat message; the details live in the dashboard next to the chat."""
+def chat_reply(out: dict, request: dict | None, language: str | None = None) -> str:
+    """Short chat message in the user's language; the details live in the dashboard next to the chat."""
     results = out.get("results") or {}
     b = _data(results, "budget")
     where = f"**{request['origin']} → {request['destination']}**" if request else "your trip"
-    lines = [f"Your plan for {where} is ready. 🎉"]
+    if request and out.get("changed"):
+        days = (date.fromisoformat(str(request["end_date"])) - date.fromisoformat(str(request["start_date"]))).days + 1
+        where += f" ({days} days, {request['travelers']} traveler(s))"
+    lines = [i18n.t("updated" if out.get("changed") else "ready", language, where=where)]
     if b:
-        lines.append(f"Estimated total: **{_inr(b['total_inr'])}**" + (
-            f", within budget with {_inr(b['difference_inr'])} to spare." if b.get("status") == "WITHIN_BUDGET" else
-            f", which is {_inr(b['difference_inr'])} over budget." if b.get("status") == "OVER_BUDGET" else "."))
+        diff = _inr(b.get("difference_inr"))
+        lines.append(i18n.t("total", language, total=_inr(b["total_inr"])) + (
+            i18n.t("within", language, diff=diff) if b.get("status") == "WITHIN_BUDGET" else
+            i18n.t("over", language, diff=diff) if b.get("status") == "OVER_BUDGET" else "."))
     if out.get("status") == "AWAITING_APPROVAL":
-        lines.append("Have a look at the travel options, hotel and day-by-day plan, then press **Approve & book** "
-                     "(or type *approve* / *reject*).")
+        lines.append(i18n.t("review", language))
     return "\n\n".join(lines)
+
+
+def render_bookings(bookings: list[dict] | None) -> str:
+    """The signed-in user's booking history, newest first."""
+    if not bookings:
+        return render_message("No bookings yet", "Trips you approve and book show up here, so you can find them later.", "neutral")
+    items = []
+    for b in bookings:
+        label, icon = MODE_LABELS.get(b.get("mode"), ("Travel", "🧭"))
+        try:
+            dates = f'{_short_date(b["start_date"])} – {date.fromisoformat(b["end_date"]):%d %b %Y}'
+        except (KeyError, TypeError, ValueError):
+            dates = ""
+        total = f'<b>{_inr(b["total_inr"])}</b>' if b.get("total_inr") is not None else ""
+        items.append(f"""
+<li class="tas-booking">
+  <div class="tas-booking-head"><b>{_e(b.get("origin", ""))} → {_e(b.get("destination", ""))}</b>{total}</div>
+  <div class="tas-muted">{_e(dates)} · {_e(b.get("travelers", 1))} traveler(s) · Ref {_e(b.get("reference") or "—")}</div>
+  <div class="tas-sub">{icon} {_e(b.get("travel") or label)}{" · 🏨 " + _e(b["hotel"]) if b.get("hotel") else ""}</div>
+</li>""")
+    return (f'<div class="tas-card"><h4 class="tas-h4">🧳 Your bookings ({len(bookings)})</h4>'
+            f'<ul class="tas-list tas-bookings">{"".join(items)}</ul>'
+            '<p class="tas-sub">Demo bookings: no payment was taken and no real tickets were issued.</p></div>')
 
 
 def render_booking(out: dict) -> str:
@@ -409,11 +436,46 @@ def _approval_visible(status: str):
     return gr.update(visible=show)
 
 
-def build_demo(agent_app) -> gr.Blocks:
+def _user(request: gr.Request | None) -> str | None:
+    return getattr(request, "username", None) if request is not None else None
+
+
+def build_demo(agent_app, user_data=None) -> gr.Blocks:
+    """``user_data`` (a ``userdata.UserData``) keeps each user's booking history and language."""
     cities = sorted(CITIES)
     default_start = date.today() + timedelta(days=30)
 
-    def on_plan(thread, origin, destination, start, end, travelers, budget, prefs):
+    def bookings_html(request: gr.Request | None) -> str:
+        user = _user(request)
+        if not user or user_data is None:
+            return render_bookings([])
+        try:
+            return render_bookings(user_data.bookings(user))
+        except Exception as exc:  # noqa: BLE001 - the planner still works without the history
+            return render_message("Could not load your bookings", str(exc), "bad")
+
+    def on_load(request: gr.Request):
+        user = _user(request)
+        language = i18n.DEFAULT
+        if user and user_data is not None:
+            try:
+                language = user_data.language(user)
+            except Exception:  # noqa: BLE001
+                pass
+        return render_account(request), gr.update(value=language), bookings_html(request)
+
+    def on_language(language, request: gr.Request):
+        user = _user(request)
+        if user and user_data is not None:
+            try:
+                user_data.set_language(user, language)
+            except Exception:  # noqa: BLE001 - still used for this session
+                pass
+
+    def waiting(thread) -> bool:
+        return bool(thread) and "book" in (agent_app.get_state({"configurable": {"thread_id": thread}}).next or ())
+
+    def on_plan(thread, origin, destination, start, end, travelers, budget, prefs, language):
         thread = _new_thread("form")
         try:
             req = TripRequest(origin=origin, destination=destination, start_date=date.fromisoformat(str(start)[:10]),
@@ -422,7 +484,7 @@ def build_demo(agent_app) -> gr.Blocks:
         except Exception as exc:  # noqa: BLE001 - show validation problems to the user
             msg = str(exc).split("\n")[-1] if "validation" in str(exc) else str(exc)
             return thread, render_message("Please check the trip details", msg, "bad"), render_status("ERROR"), _approval_visible("ERROR")
-        out = plan(agent_app, thread, req)
+        out = plan(agent_app, thread, req, language=language)
         return thread, render_plan(out, req.model_dump(mode="json")), render_status(out["status"]), _approval_visible(out["status"])
 
     def on_echo(message, history):
@@ -433,27 +495,32 @@ def build_demo(agent_app) -> gr.Blocks:
         return "", (history or []) + [{"role": "user", "content": message},
                                       {"role": "assistant", "content": WORKING}], message
 
-    def on_chat(message, history, thread, dashboard):
+    def on_chat(message, history, thread, dashboard, language, request: gr.Request):
         message = (message or "").strip()
         if not message:
-            return history, thread, dashboard, gr.update(), gr.update()
+            return history, thread, dashboard, gr.update(), gr.update(), gr.update()
         thread = thread if thread and thread.startswith("chat-") else _new_thread("chat")
         history = [m for m in (history or []) if _text(m) != WORKING]
         if not history or _text(history[-1]) != message:
             history.append({"role": "user", "content": message})
-        out = chat(agent_app, thread, message)
+        out = chat(agent_app, thread, message, language=language, user=_user(request), store=user_data)
         status = out["status"]
+        mine = gr.update()
         if status == "NEEDS_INFO":
             history.append({"role": "assistant", "content": out["answer"]})
             panel = dashboard
+            if waiting(thread):  # a plan is still waiting for approval: keep its badge and buttons
+                status = "AWAITING_APPROVAL"
         elif status in ("BOOKED", "REJECTED"):
-            history.append({"role": "assistant", "content": "Done! " + ("Your trip is booked." if status == "BOOKED" else "I cancelled the booking.")})
+            history.append({"role": "assistant", "content": i18n.t("booked" if status == "BOOKED" else "cancelled", language)})
             panel, thread = render_booking(out), _new_thread("chat")
+            if status == "BOOKED":
+                mine = bookings_html(request)
         else:
             req = _request_from_state(agent_app, thread)
-            history.append({"role": "assistant", "content": chat_reply(out, req)})
+            history.append({"role": "assistant", "content": chat_reply(out, req, language)})
             panel = render_plan(out, req)
-        return history, thread, panel, render_status(status), _approval_visible(status)
+        return history, thread, panel, render_status(status), _approval_visible(status), mine
 
     def on_pick(thread, service_no, history):
         try:
@@ -469,15 +536,23 @@ def build_demo(agent_app) -> gr.Blocks:
         history = (history or []) + [{"role": "assistant", "content": note}]
         return render_plan(out, req), render_status(out["status"]), _approval_visible(out["status"]), history
 
-    def on_decide(thread, approved, history):
+    def on_decide(thread, approved, history, request: gr.Request | None = None):
         try:
-            out = decide(agent_app, thread, approved)
+            out = decide(agent_app, thread, approved, user=_user(request), store=user_data)
         except ValueError as exc:
-            return thread, render_message("Nothing to approve", str(exc), "bad"), render_status("ERROR"), _approval_visible("ERROR"), history
+            return (thread, render_message("Nothing to approve", str(exc), "bad"), render_status("ERROR"),
+                    _approval_visible("ERROR"), history, gr.update())
         word = "approved" if approved else "rejected"
         history = (history or []) + [{"role": "assistant", "content": f"You {word} the plan. " +
                                       ("Booking confirmed!" if approved else "Nothing was booked.")}]
-        return _new_thread("chat"), render_booking(out), render_status(out["status"]), _approval_visible(out["status"]), history
+        return (_new_thread("chat"), render_booking(out), render_status(out["status"]), _approval_visible(out["status"]),
+                history, bookings_html(request) if approved else gr.update())
+
+    def on_approve(thread, history, request: gr.Request):
+        return on_decide(thread, True, history, request)
+
+    def on_reject(thread, history, request: gr.Request):
+        return on_decide(thread, False, history, request)
 
     def on_reset():
         return _new_thread("chat"), [], render_empty(), render_status("READY"), _approval_visible("READY")
@@ -494,6 +569,8 @@ def build_demo(agent_app) -> gr.Blocks:
 </header>""")
         with gr.Row(equal_height=False):
             with gr.Column(scale=4, min_width=360, elem_classes="tas-left"):
+                language = gr.Dropdown([(i18n.NATIVE[n], n) for n in i18n.LANGUAGES], value=i18n.DEFAULT,
+                                       label="Reply language", elem_classes="tas-language")
                 with gr.Tabs():
                     with gr.Tab("💬 Chat"):
                         chatbot = gr.Chatbot(
@@ -522,6 +599,9 @@ def build_demo(agent_app) -> gr.Blocks:
                                            value="Relaxed veg trip, love beaches and food",
                                            placeholder="Food, pace, interests, hotel class, by train / bus / flight...")
                         plan_btn = gr.Button("Plan my trip", variant="primary", size="lg")
+                    with gr.Tab("🧳 My bookings"):
+                        bookings = gr.HTML(render_bookings([]))
+                        refresh = gr.Button("Refresh", variant="secondary", size="sm")
                 reset = gr.Button("Start over", variant="secondary", size="sm")
             with gr.Column(scale=6, min_width=420, elem_classes="tas-right"):
                 with gr.Row(elem_classes="tas-right-head"):
@@ -548,19 +628,21 @@ def build_demo(agent_app) -> gr.Blocks:
         quiet = dict(show_progress="hidden")
         loading = dict(fn=lambda: render_status("PLANNING"), outputs=status, js=BUSY_ON, **quiet)
         plan_btn.click(**loading).then(
-            on_plan, [thread, origin, dest, start, end, travelers, budget, prefs], [thread, dashboard, status, approval],
+            on_plan, [thread, origin, dest, start, end, travelers, budget, prefs, language], [thread, dashboard, status, approval],
             **quiet).then(None, js=BUSY_OFF_SCROLL)
         for trigger in (box.submit, send.click):
             trigger(on_echo, [box, chatbot], [box, chatbot, pending], queue=False, **quiet).then(**loading).then(
-                on_chat, [pending, chatbot, thread, dashboard], [chatbot, thread, dashboard, status, approval],
+                on_chat, [pending, chatbot, thread, dashboard, language], [chatbot, thread, dashboard, status, approval, bookings],
                 **quiet).then(None, js=BUSY_OFF)
         pick_btn.click(**loading).then(on_pick, [thread, pick_input, chatbot], [dashboard, status, approval, chatbot],
                                        **quiet).then(None, js=BUSY_OFF)
-        for btn, ok in ((approve_btn, True), (reject_btn, False)):
-            btn.click(**loading).then(lambda t, h, ok=ok: on_decide(t, ok, h), [thread, chatbot],
-                                      [thread, dashboard, status, approval, chatbot], **quiet).then(None, js=BUSY_OFF)
+        for btn, fn in ((approve_btn, on_approve), (reject_btn, on_reject)):
+            btn.click(**loading).then(fn, [thread, chatbot], [thread, dashboard, status, approval, chatbot, bookings],
+                                      **quiet).then(None, js=BUSY_OFF)
         reset.click(on_reset, None, [thread, chatbot, dashboard, status, approval])
-        demo.load(render_account, None, account)
+        language.input(on_language, language, None)
+        refresh.click(bookings_html, None, bookings)
+        demo.load(on_load, None, [account, language, bookings])
     return demo
 
 
@@ -719,6 +801,9 @@ footer { opacity:.7; }
 .tas-list { list-style:none; padding:0; margin:8px 0 0; }
 .tas-list li { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:7px 0;
   border-top:1px solid #E6E8E3; font-size:14px; font-variant-numeric:tabular-nums; }
+.tas-h4 { margin:0 0 8px; font-family:var(--tt-display); font-stretch:87.5%; font-size:20px; font-weight:800; }
+.tas-bookings li.tas-booking { display:block; padding:10px 0; }
+.tas-booking-head { display:flex; justify-content:space-between; gap:10px; font-size:15px; }
 .tas-section h4 { margin:4px 0 12px; font-family:var(--tt-display); font-stretch:87.5%; font-size:20px; font-weight:800; }
 
 /* Itinerary: each day is a stop on the line */

@@ -1,15 +1,23 @@
 """Plan / approve helpers shared by the REST API, the Gradio UI and the CLI."""
 from __future__ import annotations
 
+import logging
 from typing import Any
 
+from travel_agents import i18n
 from travel_agents.contracts import AgentResult, Preferences, TransportOption, TripRequest, TripState
 from travel_agents.parser import ParsedTrip, parse_message
 
+log = logging.getLogger(__name__)
 
-def plan(app, thread_id: str, request: TripRequest) -> dict[str, Any]:
+
+def plan(app, thread_id: str, request: TripRequest, language: str | None = None) -> dict[str, Any]:
+    """Run every agent for ``request``. ``language`` (e.g. "Hindi") is the language of the reply."""
     config = {"configurable": {"thread_id": thread_id}}
-    app.invoke({"request": request, "results": {}}, config=config)
+    inputs: dict[str, Any] = {"request": request, "results": {}}
+    if language:
+        inputs["language"] = i18n.normalize(language)
+    app.invoke(inputs, config=config)
     return _snapshot(app, thread_id)
 
 
@@ -62,7 +70,12 @@ def pick(app, thread_id: str, service_no: str) -> dict[str, Any]:
     return _snapshot(app, thread_id)
 
 
-def decide(app, thread_id: str, approved: bool) -> dict[str, Any]:
+def decide(app, thread_id: str, approved: bool, user: str | None = None, store=None) -> dict[str, Any]:
+    """Approve (book) or reject the plan waiting on this thread.
+
+    When ``user`` and ``store`` (a ``userdata.UserData``) are given, a booking is
+    saved to that user's booking history.
+    """
     config = {"configurable": {"thread_id": thread_id}}
     snap = app.get_state(config)
     if "book" not in (snap.next or ()):
@@ -71,34 +84,74 @@ def decide(app, thread_id: str, approved: bool) -> dict[str, Any]:
         app.update_state(config, {"booking": {"status": "REJECTED"}}, as_node="book")
         return {"thread_id": thread_id, "status": "REJECTED"}
     values = app.invoke(None, config=config)
+    if user and store is not None:
+        try:
+            store.add_booking(user, booking_record(values))
+        except Exception:  # noqa: BLE001 - the booking itself worked; history is best effort
+            log.exception("could not save booking history")
     return {"thread_id": thread_id, "status": "BOOKED", "booking": values.get("booking")}
+
+
+def booking_record(values: dict[str, Any]) -> dict[str, Any]:
+    """What the booking history keeps about one booked trip."""
+    req = values["request"]
+    req = req if isinstance(req, TripRequest) else TripRequest.model_validate(req)
+    total = None
+    if (budget := (values.get("results") or {}).get("budget")) is not None:
+        data = AgentResult.model_validate(budget).data
+        total = (data.model_dump() if hasattr(data, "model_dump") else data or {}).get("total_inr")
+    booking = values.get("booking") or {}
+    return {
+        "reference": booking.get("reference"),
+        "origin": req.origin, "destination": req.destination,
+        "start_date": req.start_date.isoformat(), "end_date": req.end_date.isoformat(),
+        "travelers": req.travelers, "mode": booking.get("mode"), "travel": booking.get("travel"),
+        "hotel": booking.get("hotel"), "total_inr": total,
+    }
 
 
 # Partial trip details per chat thread, so the user can answer follow-up questions.
 _partial: dict[str, ParsedTrip] = {}
 _said: dict[str, list[str]] = {}
 
-_QUESTIONS = {
-    "origin": "Which city are you travelling from?",
-    "destination": "Where would you like to go?",
-    "start_date": "When do you want to start the trip (for example 10 Jan)?",
-}
 
 
-def chat(app, thread_id: str, message: str) -> dict[str, Any]:
-    """One chat turn: approve/reject a pending booking, or parse and plan."""
-    text = message.strip().lower()
+def _editable_request(values: dict[str, Any]) -> TripRequest | None:
+    """The trip already planned on this thread, if the user can still change it."""
+    req = values.get("request")
+    if req is None or str((values.get("booking") or {}).get("status", "")).startswith("BOOKED"):
+        return None
+    return req if isinstance(req, TripRequest) else TripRequest.model_validate(req)
+
+
+def chat(app, thread_id: str, message: str, language: str | None = None, user: str | None = None,
+         store=None) -> dict[str, Any]:
+    """One chat turn: approve/reject a pending booking, change the current plan, or parse and plan.
+
+    Once a plan exists on the thread, a message such as "change it to 3 days" or
+    "make it 2 people" changes that plan: everything the message does not mention
+    (cities, dates, travelers, budget, preferences) is kept.
+    """
+    text = message.strip().lower().rstrip(".!")
     snap = app.get_state({"configurable": {"thread_id": thread_id}})
     if "book" in (snap.next or ()) and text in ("approve", "yes", "book", "book it", "confirm", "reject", "no", "cancel"):
-        return decide(app, thread_id, approved=text in ("approve", "yes", "book", "book it", "confirm"))
+        return decide(app, thread_id, approved=text in ("approve", "yes", "book", "book it", "confirm"), user=user, store=store)
 
-    req, missing, parsed = parse_message(message, known=_partial.get(thread_id))
-    history = _said.setdefault(thread_id, []) + [message]
+    current = _editable_request(snap.values or {})
+    known = _partial.get(thread_id)
+    if known is None and current is not None:
+        known = ParsedTrip(origin=current.origin, destination=current.destination, start_date=current.start_date,
+                           end_date=current.end_date, travelers=current.travelers, budget_inr=current.budget_inr)
+    req, missing, parsed = parse_message(message, known=known)
+    earlier = _said.get(thread_id) or ([current.raw_message] if current is not None and current.raw_message else [])
+    history = earlier + [message]
     if req is None:
         _partial[thread_id], _said[thread_id] = parsed, history
-        questions = [_QUESTIONS.get(m, m) for m in missing]
+        questions = [i18n.question(m, language) for m in missing]
         return {"thread_id": thread_id, "status": "NEEDS_INFO", "answer": " ".join(questions), "missing": missing}
     _partial.pop(thread_id, None)
     _said.pop(thread_id, None)
     req.raw_message = " ".join(history)  # preferences may have been said in an earlier turn
-    return plan(app, thread_id, req)
+    out = plan(app, thread_id, req, language=language)
+    out["changed"] = current is not None
+    return out

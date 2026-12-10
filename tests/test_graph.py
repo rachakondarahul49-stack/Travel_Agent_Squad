@@ -116,3 +116,51 @@ def test_pick_rejects_unknown_option_and_finished_plans(app, request_goa):
     decide(app, "p3", approved=True)
     with pytest.raises(ValueError):
         pick(app, "p3", AgentResult.model_validate(first).data[0]["service_no"])
+
+
+def test_chat_changes_the_current_plan_instead_of_starting_over(app):
+    from travel_agents.service import chat
+
+    out = chat(app, "m1", "Bengaluru to Jaipur on 14 Mar 2027 for 5 days, family of 4, veg, budget 90k")
+    assert out["status"] == "AWAITING_APPROVAL" and not out["changed"]
+    out = chat(app, "m1", "change it to 3 days")
+    assert out["status"] == "AWAITING_APPROVAL" and out["changed"]
+    req = app.get_state({"configurable": {"thread_id": "m1"}}).values["request"]
+    assert (req.origin, req.destination, req.travelers, req.budget_inr) == ("Bengaluru", "Jaipur", 4, 90000)
+    assert (req.end_date - req.start_date).days == 2
+    assert len(out["results"]["itinerary"]["data"]) == 3
+    assert out["results"]["preferences"]["data"]["food"] == "veg"  # said before the change
+    assert chat(app, "m1", "approve")["status"] == "BOOKED"
+
+
+def test_change_after_reject_replans(app):
+    from travel_agents.service import chat
+
+    chat(app, "m2", "Delhi to Jaipur 2027-01-20 for 2 days")
+    chat(app, "m2", "reject")
+    out = chat(app, "m2", "make it 3 people")
+    assert out["status"] == "AWAITING_APPROVAL" and out["changed"]
+    assert app.get_state({"configurable": {"thread_id": "m2"}}).values["request"].travelers == 3
+
+
+def test_reply_language_reaches_gemini(app, request_goa, monkeypatch):
+    prompts = []
+    monkeypatch.setattr("travel_agents.llm.generate", lambda prompt, **k: prompts.append(prompt) or None)
+    out = plan(app, "lang-1", request_goa, language="Hindi")
+    assert any("in Hindi" in p for p in prompts) and "Goa" in out["answer"]  # English fallback without a key
+
+
+def test_booking_saved_to_history(app, request_goa, tmp_path):
+    from travel_agents.userdata import UserData
+
+    store = UserData(None, str(tmp_path / "u.sqlite3"))
+    plan(app, "h1", request_goa)
+    booked = decide(app, "h1", approved=True, user="asha", store=store)["booking"]
+    plan(app, "h2", request_goa)
+    decide(app, "h2", approved=False, user="asha", store=store)  # rejected: not in the history
+    history = store.bookings("asha")
+    assert [b["reference"] for b in history] == [booked["reference"]]
+    assert history[0]["origin"] == "Hyderabad" and history[0]["travelers"] == 2
+    assert store.bookings("ravi") == []
+    assert store.language("asha") == "English" and store.set_language("asha", "తెలుగు (Telugu)") == "Telugu"
+    assert store.language("asha") == "Telugu"
