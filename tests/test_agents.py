@@ -155,7 +155,7 @@ def test_budget_over_gives_concrete_savings(request_goa):
     req = request_goa.model_copy(update={"budget_inr": 5000})
     b = run_all(req, Preferences(hotel_class="luxury")).data("budget")
     assert b.status == "OVER_BUDGET" and b.difference_inr == pytest.approx(b.total_inr - 5000)
-    assert b.suggestions and any("saves Rs" in t for t in b.suggestions)
+    assert b.suggestions and any("saves ₹" in t for t in b.suggestions)
 
 
 def test_budget_partial_when_inputs_missing(request_goa):
