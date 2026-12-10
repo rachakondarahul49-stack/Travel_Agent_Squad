@@ -40,6 +40,7 @@ class GraphState(TypedDict, total=False):
     final_answer: str
     booking: dict[str, Any]
     language: str  # reply language, e.g. "Hindi" (see i18n.py); English when missing
+    fixed_preferences: Preferences | None  # set when the user changed a plan in chat (see service.chat)
 
 
 def _trip(state: GraphState) -> TripState:
@@ -54,6 +55,10 @@ def _agent_node(name: str):
     run = REGISTRY[name]
 
     def node(state: GraphState) -> dict:
+        fixed = state.get("fixed_preferences") if name == "preferences" else None
+        if fixed is not None:  # the user's earlier preferences with the changes they asked for
+            return {"results": {name: AgentResult(agent=name, data=Preferences.model_validate(fixed))},
+                    "preferences": Preferences.model_validate(fixed)}
         try:
             result = run(_trip(state))
         except Exception as exc:  # one broken agent must not crash the trip
