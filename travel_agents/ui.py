@@ -470,6 +470,8 @@ def _user(request: gr.Request | None) -> str | None:
     return getattr(request, "username", None) if request is not None else None
 
 
+CHAT_PLACEHOLDER = ("**Where to next?**<br>Tell me where you're going, when, for how long, how many people and your "
+                    "budget. I'll ask if anything is missing.")
 HEADER_TEXT = ("Plan a trip within India. Seven agents compare flights, trains and buses, pick a hotel, check the weather "
                "and build a day-by-day plan with a budget. Nothing is booked until you approve it.")
 APPROVAL_TEXT = ("All agents have finished. Booking is the only step that commits anything, so it waits for you. "
@@ -542,7 +544,8 @@ def build_demo(agent_app, user_data=None) -> gr.Blocks:
             render_header(language), render_account(request, language), gr.update(label=L("Reply language", language)),
             gr.update(label=L("💬 Chat", language)), gr.update(label=L("📝 Form", language)),
             gr.update(label=L("🧳 My bookings", language)),
-            translate_chat(history, language),
+            gr.update(value=translate_chat(history, language), placeholder=L(CHAT_PLACEHOLDER, language)),
+            gr.update(label=L("Try an example", language)),
             gr.update(placeholder=L("Where, when, how long, who and budget…", language)),
             gr.update(value=L("Send", language)),
             gr.update(label=L("From", language)), gr.update(label=L("To", language)),
@@ -689,14 +692,13 @@ def build_demo(agent_app, user_data=None) -> gr.Blocks:
                         chatbot = gr.Chatbot(
                             height=420, show_label=False, layout="bubble", feedback_options=None, group_consecutive_messages=False,
                             buttons=[], elem_classes="tas-chat",
-                            placeholder="**Where to next?**<br>Tell me where you're going, when, for how long, "
-                                        "how many people and your budget. I'll ask if anything is missing.",
+                            placeholder=CHAT_PLACEHOLDER,
                         )
                         with gr.Row():
                             box = gr.Textbox(placeholder="Where, when, how long, who and budget…",
                                              show_label=False, scale=5, autofocus=True, container=False)
                             send = gr.Button("Send", variant="primary", scale=1, min_width=80)
-                        gr.Examples(EXAMPLES, inputs=box, label="Try an example")
+                        examples = gr.Examples(EXAMPLES, inputs=box, label="Try an example")
                     with gr.Tab("📝 Form") as form_tab:
                         with gr.Row():
                             origin = gr.Dropdown(cities, value="Hyderabad", label="From")
@@ -752,7 +754,7 @@ def build_demo(agent_app, user_data=None) -> gr.Blocks:
                                       [thread, dashboard, status, approval, chatbot, bookings, view],
                                       **quiet).then(None, js=BUSY_OFF)
         reset.click(on_reset, language, [thread, chatbot, dashboard, status, approval, view])
-        translated = [header, account, language, chat_tab, form_tab, book_tab, chatbot, box, send, origin, dest, start, end,
+        translated = [header, account, language, chat_tab, form_tab, book_tab, chatbot, examples.dataset, box, send, origin, dest, start, end,
                       travelers, budget, prefs, plan_btn, bookings, refresh, reset, your_trip, status, approval_text,
                       approve_btn, reject_btn, dashboard, footer]
         language.input(on_language, [language, view, chatbot], translated, **quiet)
@@ -797,7 +799,9 @@ MAROON = gr.themes.Color(
 
 THEME = gr.themes.Base(
     primary_hue=COACH_BLUE, secondary_hue=COACH_BLUE, neutral_hue="stone",
-    font=[gr.themes.GoogleFont("Hind", weights=(400, 500, 600, 700)), "ui-sans-serif", "system-ui", "sans-serif"],
+    # Hind covers Latin and Devanagari (Hindi); Noto Sans Telugu covers Telugu.
+    font=[gr.themes.GoogleFont("Hind", weights=(400, 500, 600, 700)),
+          gr.themes.GoogleFont("Noto Sans Telugu", weights=(400, 500, 600, 700)), "ui-sans-serif", "system-ui", "sans-serif"],
     radius_size="sm",
 ).set(
     body_background_fill="#ECEEEA", body_text_color="#22262A", body_text_color_subdued="#5B625C",

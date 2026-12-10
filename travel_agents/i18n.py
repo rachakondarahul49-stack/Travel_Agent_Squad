@@ -223,6 +223,10 @@ UI: dict[str, tuple[str, str]] = {
     "Plan a trip within India. Seven agents compare flights, trains and buses, pick a hotel, check the weather and build a day-by-day plan with a budget. Nothing is booked until you approve it.": (
         "भारत में यात्रा की योजना बनाइए। सात एजेंट उड़ान, ट्रेन और बस की तुलना करते हैं, होटल चुनते हैं, मौसम देखते हैं और बजट के साथ दिन-वार योजना बनाते हैं। आपकी मंज़ूरी के बिना कुछ भी बुक नहीं होता।",
         "భారతదేశంలో ట్రిప్ ప్లాన్ చేయండి. ఏడు ఏజెంట్లు విమానాలు, రైళ్లు, బస్సులు పోల్చి, హోటల్ ఎంచుకుని, వాతావరణం చూసి, బడ్జెట్‌తో రోజువారీ ప్లాన్ తయారు చేస్తారు. మీరు ఆమోదించే వరకు ఏదీ బుక్ కాదు."),
+    "**Where to next?**<br>Tell me where you're going, when, for how long, how many people and your budget. I'll ask if anything is missing.": (
+        "**अगली यात्रा कहाँ?**<br>बताइए कहाँ जा रहे हैं, कब, कितने दिन, कितने लोग और आपका बजट। कुछ छूटा तो मैं पूछ लूँगा।",
+        "**తర్వాత ఎక్కడికి?**<br>ఎక్కడికి, ఎప్పుడు, ఎన్ని రోజులు, ఎంతమంది, మీ బడ్జెట్ ఎంత అనేది చెప్పండి. ఏదైనా తక్కువైతే నేను అడుగుతాను."),
+    "Try an example": ("उदाहरण आज़माएँ", "ఒక ఉదాహరణ ప్రయత్నించండి"),
     "Reply language": ("भाषा", "భాష"),
     "💬 Chat": ("💬 चैट", "💬 చాట్"),
     "📝 Form": ("📝 फ़ॉर्म", "📝 ఫారం"),
