@@ -695,9 +695,15 @@ def build_demo(agent_app, user_data=None) -> gr.Blocks:
                             placeholder=CHAT_PLACEHOLDER,
                         )
                         with gr.Row():
-                            box = gr.Textbox(placeholder="Where, when, how long, who and budget…",
+                            box = gr.Textbox(placeholder="Where, when, how long, who and budget…", elem_id="tas-box",
                                              show_label=False, scale=5, autofocus=True, container=False)
-                            send = gr.Button("Send", variant="primary", scale=1, min_width=80)
+                            mic = gr.Button("🎤", scale=0, min_width=46, elem_id="tas-mic", elem_classes="tas-mic",
+                                            variant="secondary")
+                            speak = gr.Button("🔊", scale=0, min_width=46, elem_id="tas-speak", elem_classes="tas-mic",
+                                              variant="secondary")
+                            send = gr.Button("Send", variant="primary", scale=1, min_width=80, elem_id="tas-send")
+                        gr.HTML('<div id="tas-voice-status" class="tas-voice-status" role="status" aria-live="polite"></div>',
+                                min_height=0)
                         examples = gr.Examples(EXAMPLES, inputs=box, label="Try an example")
                     with gr.Tab("📝 Form") as form_tab:
                         with gr.Row():
@@ -757,6 +763,8 @@ def build_demo(agent_app, user_data=None) -> gr.Blocks:
         translated = [header, account, language, chat_tab, form_tab, book_tab, chatbot, examples.dataset, box, send, origin, dest, start, end,
                       travelers, budget, prefs, plan_btn, bookings, refresh, reset, your_trip, status, approval_text,
                       approve_btn, reject_btn, dashboard, footer]
+        mic.click(None, js="() => ttVoice(document.querySelector('#tas-mic'))")
+        speak.click(None, js="() => ttSpeak()")
         language.input(on_language, [language, view, chatbot], translated, **quiet)
         def on_refresh(lang, request: gr.Request):
             return bookings_html(request, lang)
@@ -906,6 +914,12 @@ footer { opacity:.7; }
   margin-top:12px; font-variant-numeric:tabular-nums; }
 .tas-price .tas-sub { font-family:'Hind', sans-serif; font-weight:500; font-stretch:100%; }
 .tas-hidden { display:none !important; }
+.tas-mic { font-size:18px !important; padding:0 !important; }
+.tas-mic.tas-listening { background:#FAEFF0; border-color:var(--tt-maroon); animation:tas-pulse 1s ease-in-out infinite; }
+@keyframes tas-pulse { 50% { box-shadow:0 0 0 4px rgba(140,47,57,.25); } }
+@media (prefers-reduced-motion: reduce) { .tas-mic.tas-listening { animation:none; } }
+.tas-voice-status { min-height:0; font-size:13px; color:var(--tt-sub); }
+.tas-voice-status:empty { display:none; }
 .tas-pick { border:1px solid var(--tt-blue); background:#fff; color:var(--tt-blue); font-weight:600; font-size:13px;
   padding:2px 12px; border-radius:4px; cursor:pointer; margin-left:8px; font-family:inherit; }
 .tas-pick:hover { background:var(--tt-blue); color:#fff; }
@@ -1037,4 +1051,58 @@ BUSY_OFF_SCROLL = ("(...a) => { document.body.classList.remove('tas-busy'); if (
                    "matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'}); }"
                    " return a; }")
 
-FORCE_LIGHT = "() => { document.body.classList.remove('dark'); }"
+# Voice: the browser's own speech recognition and speech synthesis (Chrome, Edge, Safari),
+# in the reply language. Speech becomes a normal chat message, so it can plan a trip
+# or change one ("make it 3 days"). Nothing is recorded or sent anywhere else by the app.
+VOICE_JS = r"""
+const ttLang = () => {
+  const v = (document.querySelector('.tas-language input') || {}).value || '';
+  return /Telugu|తెలుగు/.test(v) ? 'te-IN' : /Hindi|हिन्दी/.test(v) ? 'hi-IN' : 'en-IN';
+};
+const ttSay = (key) => {
+  const l = ttLang().slice(0, 2);
+  const t = {
+    listen: {en: 'Listening… speak now', hi: 'सुन रहा हूँ… अब बोलिए', te: 'వింటున్నాను… ఇప్పుడు మాట్లాడండి'},
+    none: {en: 'Voice input needs Chrome or Edge.', hi: 'आवाज़ के लिए Chrome या Edge चाहिए।', te: 'వాయిస్ కోసం Chrome లేదా Edge కావాలి.'},
+    blocked: {en: 'Microphone is blocked: allow it from the address bar.', hi: 'माइक्रोफ़ोन बंद है: एड्रेस बार से अनुमति दें।', te: 'మైక్రోఫోన్ బ్లాక్ అయింది: అడ్రస్ బార్ నుండి అనుమతించండి.'},
+    missed: {en: "I didn't catch that. Try again.", hi: 'सुनाई नहीं दिया, फिर से बोलिए।', te: 'వినిపించలేదు, మళ్ళీ చెప్పండి.'},
+    quiet: {en: 'Nothing to read yet.', hi: 'अभी पढ़ने को कुछ नहीं है।', te: 'చదవడానికి ఇంకా ఏమీ లేదు.'},
+  }[key];
+  return t[l] || t.en;
+};
+const ttStatus = (text) => { const s = document.querySelector('#tas-voice-status'); if (s) s.textContent = text || ''; };
+window.ttVoice = (btn) => {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) { ttStatus(ttSay('none')); return; }
+  if (window.ttRec) { window.ttRec.stop(); return; }
+  const box = document.querySelector('#tas-box textarea, #tas-box input');
+  const rec = new SR();
+  rec.lang = ttLang(); rec.interimResults = true; rec.maxAlternatives = 1; rec.continuous = false;
+  let heard = '', failed = false;
+  rec.onresult = (e) => {
+    heard = Array.from(e.results).map(r => r[0].transcript).join(' ').trim();
+    box.value = heard; box.dispatchEvent(new Event('input', {bubbles: true}));
+  };
+  rec.onerror = (e) => { failed = true; ttStatus(ttSay(e.error === 'not-allowed' || e.error === 'service-not-allowed' ? 'blocked' : 'missed')); };
+  rec.onend = () => {
+    window.ttRec = null; btn.classList.remove('tas-listening'); btn.setAttribute('aria-pressed', 'false');
+    if (heard) { ttStatus(''); setTimeout(() => document.querySelector('#tas-send').click(), 200); }
+    else if (!failed) ttStatus(ttSay('missed'));
+  };
+  window.ttRec = rec; btn.classList.add('tas-listening'); btn.setAttribute('aria-pressed', 'true');
+  ttStatus(ttSay('listen')); rec.start();
+};
+window.ttSpeak = () => {
+  if (!window.speechSynthesis) { ttStatus(ttSay('none')); return; }
+  if (speechSynthesis.speaking) { speechSynthesis.cancel(); return; }
+  const bots = document.querySelectorAll('.tas-chat .bot.message, .tas-chat .message.bot, .tas-chat [data-testid="bot"]');
+  const text = bots.length ? bots[bots.length - 1].innerText.trim() : '';
+  if (!text) { ttStatus(ttSay('quiet')); return; }
+  const u = new SpeechSynthesisUtterance(text.replace(/[*_#]/g, ''));
+  u.lang = ttLang();
+  const voice = speechSynthesis.getVoices().find(v => v.lang && v.lang.replace('_', '-').startsWith(u.lang.slice(0, 2)));
+  if (voice) u.voice = voice;
+  speechSynthesis.speak(u);
+};
+"""
+FORCE_LIGHT = "() => { document.body.classList.remove('dark');" + VOICE_JS + "}"
