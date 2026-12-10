@@ -131,7 +131,7 @@ def test_budget_counts_the_chosen_mode_and_suggests_cheaper_ones():
     b = budget.run(s).data
     chosen = s.data("transport")[0]
     assert b.transport_mode == "flight" and b.flight_inr == chosen.price_inr * 2 * 2
-    assert any(("the train" in t or "bus" in t) and "saves Rs" in t for t in b.suggestions)
+    assert any(("the train" in t or "bus" in t) and "saves ₹" in t for t in b.suggestions)
 
 
 def test_budget_falls_back_to_flights_when_transport_missing():
