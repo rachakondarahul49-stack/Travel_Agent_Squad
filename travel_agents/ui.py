@@ -16,7 +16,7 @@ from typing import Any
 
 import gradio as gr
 
-from travel_agents import i18n
+from travel_agents import i18n, llm
 from travel_agents.i18n import L, T
 from travel_agents.contracts import TripRequest
 from travel_agents.data.destinations import CITIES
@@ -340,10 +340,13 @@ def _plan_texts(out: dict) -> list[str]:
     return texts + ([out["answer"]] if out.get("answer") else [])
 
 
-def render_plan(out: dict, request: dict | None = None, language: str | None = None) -> str:
-    """The full dashboard for a planned trip (output of ``service.plan``), in ``language``."""
+def render_plan(out: dict, request: dict | None = None, language: str | None = None, translate: bool = True) -> str:
+    """The full dashboard for a planned trip (output of ``service.plan``), in ``language``.
+
+    ``translate=False`` uses only translations already cached (no Gemini call), for an instant redraw.
+    """
     with i18n.use(language or i18n.current()):
-        if i18n.current() != i18n.DEFAULT:
+        if translate and i18n.current() != i18n.DEFAULT:
             i18n.translate(_plan_texts(out))
         return _render_plan(out, request)
 
@@ -496,6 +499,11 @@ def render_footer(language: str | None = None) -> str:
             '<a href="/docs" target="_blank">/docs</a></div>')
 
 
+def render_hint(text: str) -> str:
+    """Small status line under the chat box (voice and translation messages)."""
+    return f'<div id="tas-voice-status" class="tas-voice-status" role="status" aria-live="polite">{_e(text)}</div>'
+
+
 def build_demo(agent_app, user_data=None) -> gr.Blocks:
     """``user_data`` (a ``userdata.UserData``) keeps each user's booking history and language.
 
@@ -516,30 +524,36 @@ def build_demo(agent_app, user_data=None) -> gr.Blocks:
     def plan_view(out: dict, req: dict | None) -> dict:
         return {"kind": "plan", "out": out, "req": req, "status": out["status"]}
 
-    def render_view(view: dict | None, language: str):
+    def render_view(view: dict | None, language: str, translate: bool = True):
         """(dashboard, status badge) for ``view`` in ``language``; gr.update() keeps what is shown."""
         view = view or {"kind": "empty", "status": "READY"}
         status = render_status(view.get("status", "READY"), language)
         if view["kind"] == "plan":
-            return render_plan(view["out"], view["req"], language), status
+            return render_plan(view["out"], view["req"], language, translate), status
         if view["kind"] == "booking":
             return render_booking(view["out"], language), status
         if view["kind"] == "empty":
             return render_empty(language), status
         return gr.update(), status
 
+    def chat_originals(history: list) -> list:
+        return [i18n.original(_text(m)) if isinstance(m, dict) and m.get("role") == "assistant" else None
+                for m in history or []]
+
     def translate_chat(history: list, language: str) -> list:
-        """Assistant messages in ``language`` (Gemini; text stays as it is when there is no key)."""
+        """Assistant messages in ``language``, from translations already cached (see on_language_text)."""
         if not history:
             return history
-        originals = [i18n.original(_text(m)) if isinstance(m, dict) and m.get("role") == "assistant" else None
-                     for m in history]
-        i18n.translate([o for o in originals if o and o != WORKING], language)
+        originals = chat_originals(history)
         return [{"role": "assistant", "content": T(o, language)} if o and o != WORKING else m
                 for m, o in zip(history, originals)]
 
+    def needs_gemini(language: str) -> bool:
+        return language != i18n.DEFAULT and llm.has_key()
+
     def language_outputs(language: str, view: dict | None, history: list, request: gr.Request | None):
-        panel, status = render_view(view, language)
+        """Every label at once, with no database or Gemini call, so a language switch is instant."""
+        panel, status = render_view(view, language, translate=False)
         return (
             render_header(language), render_account(request, language), gr.update(label=L("Reply language", language)),
             gr.update(label=L("💬 Chat", language)), gr.update(label=L("📝 Form", language)),
@@ -552,12 +566,29 @@ def build_demo(agent_app, user_data=None) -> gr.Blocks:
             gr.update(label=L("Start date", language)), gr.update(label=L("End date", language)),
             gr.update(label=L("Travelers", language)), gr.update(label=L("Total budget (₹)", language)),
             gr.update(label=L("Preferences", language)), gr.update(value=L("Plan my trip", language)),
-            bookings_html(request, language), gr.update(value=L("Refresh", language)),
+            gr.update(), gr.update(value=L("Refresh", language)),
             gr.update(value=L("Start over", language)),
             f"<h3 class='tas-h'>{_e(L('Your trip', language))}</h3>", status, render_approval_text(language),
             gr.update(value=L("Approve & book", language)), gr.update(value=L("Reject", language)),
-            panel, render_footer(language),
+            panel, render_footer(language), render_hint(L("Translating…", language) if needs_gemini(language) else ""),
         )
+
+    def on_language_text(language, view, history, request: gr.Request):
+        """Second step: save the choice, translate the agents' text and the chat (one Gemini call), redraw."""
+        language = i18n.normalize(language)
+        user = _user(request)
+        if user and user_data is not None:
+            try:
+                user_data.set_language(user, language)
+            except Exception:  # noqa: BLE001 - still used for this session
+                pass
+        if needs_gemini(language):
+            texts = [o for o in chat_originals(history) if o and o != WORKING]
+            if view and view.get("kind") == "plan":
+                texts += _plan_texts(view["out"])
+            i18n.translate(texts, language)
+        panel = render_view(view, language, translate=False)[0] if view and view.get("kind") == "plan" else gr.update()
+        return panel, translate_chat(history, language), bookings_html(request, language), render_hint("")
 
     def on_load(view, history, request: gr.Request):
         language = i18n.DEFAULT
@@ -570,14 +601,7 @@ def build_demo(agent_app, user_data=None) -> gr.Blocks:
         return (gr.update(value=language), *language_outputs(language, view, history, request))
 
     def on_language(language, view, history, request: gr.Request):
-        language = i18n.normalize(language)
-        user = _user(request)
-        if user and user_data is not None:
-            try:
-                user_data.set_language(user, language)
-            except Exception:  # noqa: BLE001 - still used for this session
-                pass
-        return language_outputs(language, view, history, request)
+        return language_outputs(i18n.normalize(language), view, history, request)
 
     def waiting(thread) -> bool:
         return bool(thread) and "book" in (agent_app.get_state({"configurable": {"thread_id": thread}}).next or ())
@@ -702,8 +726,7 @@ def build_demo(agent_app, user_data=None) -> gr.Blocks:
                             speak = gr.Button("🔊", scale=0, min_width=46, elem_id="tas-speak", elem_classes="tas-mic",
                                               variant="secondary")
                             send = gr.Button("Send", variant="primary", scale=1, min_width=80, elem_id="tas-send")
-                        gr.HTML('<div id="tas-voice-status" class="tas-voice-status" role="status" aria-live="polite"></div>',
-                                min_height=0)
+                        hint = gr.HTML(render_hint(""), min_height=0)
                         examples = gr.Examples(EXAMPLES, inputs=box, label="Try an example")
                     with gr.Tab("📝 Form") as form_tab:
                         with gr.Row():
@@ -765,12 +788,14 @@ def build_demo(agent_app, user_data=None) -> gr.Blocks:
                       approve_btn, reject_btn, dashboard, footer]
         mic.click(None, js="() => ttVoice(document.querySelector('#tas-mic'))")
         speak.click(None, js="() => ttSpeak()")
-        language.input(on_language, [language, view, chatbot], translated, **quiet)
+        translated.append(hint)
+        slow = dict(fn=on_language_text, inputs=[language, view, chatbot], outputs=[dashboard, chatbot, bookings, hint], **quiet)
+        language.input(on_language, [language, view, chatbot], translated, **quiet).then(**slow)
         def on_refresh(lang, request: gr.Request):
             return bookings_html(request, lang)
 
         refresh.click(on_refresh, language, bookings)
-        demo.load(on_load, [view, chatbot], [language] + translated)
+        demo.load(on_load, [view, chatbot], [language] + translated).then(**slow)
     return demo
 
 
