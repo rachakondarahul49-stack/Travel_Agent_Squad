@@ -60,6 +60,10 @@ class Preferences(BaseModel):  # agent: preferences (Jayasree)
     nonstop_only: bool = False
     travel_mode: str = Field(default="any", description="any, flight, train or bus")
     avoid: list[str] = Field(default_factory=list, description="interest tags to skip")
+    hotel_amenities: list[str] = Field(
+    default_factory=list,
+    description="Requested hotel amenities, e.g. pool, breakfast, wifi, parking"
+)
 
 
 class FlightOption(BaseModel):  # agent: flights (Sathwika)
@@ -96,6 +100,10 @@ class HotelOption(BaseModel):  # agent: hotels (Sumegha Reddy)
     area: str
     rating: float = Field(ge=0, le=5)
     price_per_night_inr: float
+    amenities: list[str] = Field(
+    default_factory=list,
+    description="Amenities available at the hotel"
+)
 
 
 class DayPlan(BaseModel):  # agent: itinerary (Sanjana)
