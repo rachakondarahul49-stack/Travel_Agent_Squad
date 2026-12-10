@@ -24,6 +24,17 @@ LOCAL_TRANSPORT_PER_DAY = 900  # cabs/autos for the group
 
 def calculate_total(*parts: float) -> float:
     return round(sum(parts), 2)
+def format_inr(amount: float) -> str:
+    value = str(int(round(abs(amount))))
+    if len(value) > 3:
+        last_three = value[-3:]
+        remaining = value[:-3]
+        groups = []
+        while remaining:
+            groups.insert(0, remaining[-2:])
+            remaining = remaining[:-2]
+        value = ",".join(groups) + "," + last_three
+    return f"₹{'-' if amount < 0 else ''}{value}"
 
 
 def estimate_budget(total: float, budget: float | None) -> tuple[str, float]:
@@ -69,16 +80,16 @@ def run(state: TripState) -> AgentResult:
             cheap = min(options, key=lambda o: o.price_inr)
             save = (chosen.price_inr - cheap.price_inr) * 2 * pax
             if save > 0:
-                tips.append(f"Take {describe(cheap)} instead: saves Rs {save:,.0f}")
+                tips.append(f"Take {describe(cheap)} instead: saves {format_inr(save)}")
         if hotels and len(hotels) > 1:
             cheap = min(hotels, key=lambda h: h.price_per_night_inr)
             save = (hotels[0].price_per_night_inr - cheap.price_per_night_inr) * nights * rooms
             if save > 0:
-                tips.append(f"Stay at {cheap.name} instead: saves Rs {save:,.0f}")
+                tips.append(f"Stay at {cheap.name} instead: saves {format_inr(save)}")
         if days:
             priciest = max((d for d in days), key=lambda d: d.est_cost_inr)
             if priciest.est_cost_inr > 0:
-                tips.append(f"Trim paid activities on day {priciest.day}: saves up to Rs {priciest.est_cost_inr * pax:,.0f}")
+                tips.append(f"Trim paid activities on day {priciest.day}: saves up to {format_inr(priciest.est_cost_inr * pax)}")
         if prefs.hotel_class == "luxury":
             tips.append("Switch to a mid-range hotel class")
         if not tips:
