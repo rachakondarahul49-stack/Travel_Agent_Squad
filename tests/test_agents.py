@@ -50,6 +50,25 @@ def test_preferences_uses_gemini_when_available(request_goa, monkeypatch):
     assert p.food == "jain" and p.interests == ["history"] and p.hotel_class == "mid"
 
 
+def test_preferences_sends_few_shot_examples(request_goa, monkeypatch):
+    def generate_json(prompt, schema, *, system):
+        assert prompt == f"User message: {request_goa.raw_message.strip()}"
+        assert schema is Preferences
+        outputs = [line.removeprefix("Preferences: ") for line in system.splitlines()
+                   if line.startswith("Preferences: ")]
+        assert [schema.model_validate_json(output) for output in outputs] == [
+            Preferences(),
+            Preferences(food="jain", hotel_class="luxury", pace="relaxed"),
+            Preferences(travel_mode="train", interests=["history"], avoid=["trek"]),
+            Preferences(hotel_class="budget", pace="packed", interests=["culture"],
+                        nonstop_only=True, travel_mode="flight"),
+        ]
+        return Preferences()
+
+    monkeypatch.setattr("travel_agents.llm.generate_json", generate_json)
+    assert preferences.run(TripState(request=request_goa)).data == Preferences()
+
+
 # ---- flights ----
 def test_flights_stable_ranked_and_realistic(request_goa):
     a = flights.run(TripState(request=request_goa)).data

@@ -35,6 +35,18 @@ SYSTEM = (
     "food is 'veg', 'non-veg', 'jain' or null. Put things the user wants to skip in avoid, using the same tags. "
     "travel_mode is flight, train or bus only if the user says how they want to travel, otherwise any. "
     "If something is not mentioned, use the default."
+    '\n\nUser message: Two days in Goa with a total budget of ₹40,000.'
+    '\nPreferences: {"food":null,"hotel_class":"mid","pace":"moderate",'
+    '"interests":[],"nonstop_only":false,"travel_mode":"any","avoid":[]}'
+    '\n\nUser message: We eat Jain food, want a five-star stay, and want to take it easy.'
+    '\nPreferences: {"food":"jain","hotel_class":"luxury","pace":"relaxed",'
+    '"interests":[],"nonstop_only":false,"travel_mode":"any","avoid":[]}'
+    '\n\nUser message: Let’s go by train and visit old forts, but skip the hikes.'
+    '\nPreferences: {"food":null,"hotel_class":"mid","pace":"moderate",'
+    '"interests":["history"],"nonstop_only":false,"travel_mode":"train","avoid":["trek"]}'
+    '\n\nUser message: Direct flights only, a hostel, and as many museums as we can fit in.'
+    '\nPreferences: {"food":null,"hotel_class":"budget","pace":"packed",'
+    '"interests":["culture"],"nonstop_only":true,"travel_mode":"flight","avoid":[]}'
 )
 
 
