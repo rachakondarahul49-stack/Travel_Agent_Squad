@@ -126,16 +126,20 @@ def parse_message(message: str, today: date | None = None, known: ParsedTrip | N
     if known and any(getattr(known, k) is not None for k in ParsedTrip.model_fields):
         context = ("The current trip is " + known.model_dump_json(exclude_none=True)
                    + ". The message may change only part of it. Return only the fields the message itself states.\n")
-    ai = llm.generate_json(
+    rules_only = parse_rules(message, today)
+    if message.isascii() and all(getattr(rules_only, f) for f in ("origin", "destination", "start_date")) and not known:
+        ai = None  # a complete, plain-English request: the rules parser is enough, skip a Gemini round trip
+    else:
+        ai = llm.generate_json(
         f"Today is {today.isoformat()}. {context}Extract the trip details from: {message}",
         ParsedTrip,
         system="Extract trip fields. Use null for anything not stated. Dates must be in the future. "
                "Cities must be Indian city names. budget_inr is the total trip budget in rupees. "
                "days is the trip length in days when the message gives one.",
-    )
-    parsed = ai or parse_rules(message, today)
+        )
+    parsed = ai or rules_only
     if ai:  # fill gaps in the AI answer with the rules
-        rules = parse_rules(message, today)
+        rules = rules_only
         parsed = ParsedTrip(**{k: getattr(ai, k) if getattr(ai, k) is not None else getattr(rules, k) for k in ParsedTrip.model_fields})
     said = parsed  # what this message alone states
     if known:  # earlier turns of the same chat

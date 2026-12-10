@@ -110,7 +110,21 @@ class PgVectorRetriever:
     def __init__(self, url: str):
         self.url = url
 
+    _cache: dict[tuple[str, str, int], list[Doc]] = {}
+
     def search(self, city: str, query: str, k: int = 8) -> list[Doc]:
+        """Same city + query -> same documents, so answers are cached (saves an embedding call and a DB trip)."""
+        key = (city, query, k)
+        if key in self._cache:
+            return list(self._cache[key])
+        docs = self._search(city, query, k)
+        if docs:
+            if len(self._cache) > 500:
+                self._cache.clear()
+            self._cache[key] = list(docs)
+        return docs
+
+    def _search(self, city: str, query: str, k: int = 8) -> list[Doc]:
         import psycopg
 
         qv = _vec(embed([query], "RETRIEVAL_QUERY")[0])

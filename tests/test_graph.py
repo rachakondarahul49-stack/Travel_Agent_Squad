@@ -210,3 +210,33 @@ def test_chat_says_when_it_cannot_tell_what_to_change(app):
     out = chat(app, "e3", "hmm looks nice", language="Hindi")
     assert out["status"] == "NEEDS_INFO" and "बदल" in out["answer"]
     assert "book" in app.get_state({"configurable": {"thread_id": "e3"}}).next  # plan still waiting
+
+
+def test_plan_reports_each_agent_as_it_finishes(app, request_goa):
+    seen = []
+    out = plan(app, "prog-1", request_goa, progress=seen.append)
+    assert out["status"] == "AWAITING_APPROVAL"
+    assert {"preferences", "flights", "transport", "hotels", "weather", "itinerary", "budget", "respond"} <= set(seen)
+    assert seen.index("budget") < seen.index("respond")
+
+
+def test_complete_english_request_skips_gemini_parse(monkeypatch):
+    from travel_agents.parser import parse_message
+
+    calls = []
+    monkeypatch.setenv("GEMINI_API_KEY", "test")
+    monkeypatch.setattr("travel_agents.llm.generate_json", lambda *a, **k: calls.append(a) or None)
+    req, _, _ = parse_message("Hyderabad to Goa on 10 Jan for 3 days, 2 people")
+    assert req.destination == "Goa" and calls == []
+    parse_message("गोवा जाना है 10 जनवरी को")  # not plain English: Gemini is asked
+    assert len(calls) == 1
+
+
+def test_vector_search_is_cached(monkeypatch):
+    from travel_agents import rag
+
+    calls = []
+    r = rag.PgVectorRetriever("postgresql://unused")
+    r._cache.clear()
+    monkeypatch.setattr(r, "_search", lambda city, query, k: calls.append(query) or [rag.all_docs()[0]])
+    assert r.search("Goa", "beach", 8) == r.search("Goa", "beach", 8) and calls == ["beach"]

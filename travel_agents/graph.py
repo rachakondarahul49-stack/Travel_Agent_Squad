@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import logging
 import os
+import time
 from typing import Annotated, Any, TypedDict
 
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
@@ -59,11 +60,13 @@ def _agent_node(name: str):
         if fixed is not None:  # the user's earlier preferences with the changes they asked for
             return {"results": {name: AgentResult(agent=name, data=Preferences.model_validate(fixed))},
                     "preferences": Preferences.model_validate(fixed)}
+        started = time.perf_counter()
         try:
             result = run(_trip(state))
         except Exception as exc:  # one broken agent must not crash the trip
             log.exception("agent %s failed", name)
             result = AgentResult(agent=name, status=Status.ERROR, errors=[str(exc)])
+        log.info("agent %s took %.2fs", name, time.perf_counter() - started)
         update: dict[str, Any] = {"results": {name: result}}
         if name == "preferences" and result.status != Status.ERROR:
             update["preferences"] = result.data
@@ -131,11 +134,13 @@ def respond(state: GraphState) -> dict:
     in_language = "" if language == "English" else (
         f" Write the reply in {language}, using its own script. Keep place, hotel, train and flight names "
         "as they are, and keep the words 'approve' and 'reject' in English.")
+    started = time.perf_counter()
     answer = llm.generate(
         "Rewrite this trip plan as a friendly, concise chat reply. Keep every number exactly as given."
         + in_language + "\n\n" + fallback,
         system="You are the orchestrator of a travel planning assistant.",
     )
+    log.info("respond took %.2fs", time.perf_counter() - started)
     return {"final_answer": answer or fallback}
 
 
