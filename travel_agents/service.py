@@ -12,7 +12,7 @@ log = logging.getLogger(__name__)
 
 
 def plan(app, thread_id: str, request: TripRequest, language: str | None = None,
-         preferences: Preferences | None = None) -> dict[str, Any]:
+         preferences: Preferences | None = None, progress=None) -> dict[str, Any]:
     """Run every agent for ``request``. ``language`` (e.g. "Hindi") is the language of the reply.
 
     ``preferences`` skips the preferences agent and uses these instead (a plan the user changed in chat).
@@ -21,7 +21,15 @@ def plan(app, thread_id: str, request: TripRequest, language: str | None = None,
     inputs: dict[str, Any] = {"request": request, "results": {}, "fixed_preferences": preferences}
     if language:
         inputs["language"] = i18n.normalize(language)
-    app.invoke(inputs, config=config)
+    # durability="exit": save the checkpoint once, when the run pauses before "book", instead of
+    # after every agent (each save is a round trip to Postgres).
+    for update in app.stream(inputs, config=config, stream_mode="updates", durability="exit"):
+        if progress is not None:
+            for node in update:
+                try:
+                    progress(node)
+                except Exception:  # noqa: BLE001 - progress display must never break planning
+                    pass
     return _snapshot(app, thread_id)
 
 
@@ -155,7 +163,7 @@ def _editable_request(values: dict[str, Any]) -> TripRequest | None:
 
 
 def chat(app, thread_id: str, message: str, language: str | None = None, user: str | None = None,
-         store=None) -> dict[str, Any]:
+         store=None, progress=None) -> dict[str, Any]:
     """One chat turn: approve/reject a pending booking, change the current plan, or parse and plan.
 
     Once a plan exists on the thread, a message such as "change it to 3 days" or
@@ -169,7 +177,7 @@ def chat(app, thread_id: str, message: str, language: str | None = None, user: s
 
     current = _editable_request(snap.values or {})
     if current is not None and thread_id not in _partial:
-        return _change_plan(app, thread_id, snap, current, message, language)
+        return _change_plan(app, thread_id, snap, current, message, language, progress)
 
     known = _partial.get(thread_id)
     req, missing, parsed = parse_message(message, known=known)
@@ -181,7 +189,7 @@ def chat(app, thread_id: str, message: str, language: str | None = None, user: s
     _partial.pop(thread_id, None)
     _said.pop(thread_id, None)
     req.raw_message = " ".join(history)  # preferences may have been said in an earlier turn
-    out = plan(app, thread_id, req, language=language)
+    out = plan(app, thread_id, req, language=language, progress=progress)
     out["changed"] = False
     return out
 
@@ -268,7 +276,8 @@ def _hotel_named(values: dict[str, Any], message: str) -> str | None:
     return None
 
 
-def _change_plan(app, thread_id: str, snap, current: TripRequest, message: str, language: str | None) -> dict[str, Any]:
+def _change_plan(app, thread_id: str, snap, current: TripRequest, message: str, language: str | None,
+                 progress=None) -> dict[str, Any]:
     """Apply what the message asks to the plan on this thread; keep everything else."""
     values = snap.values or {}
     waiting = "book" in (snap.next or ())
@@ -289,6 +298,6 @@ def _change_plan(app, thread_id: str, snap, current: TripRequest, message: str, 
     if not changes:
         return {"thread_id": thread_id, "status": "NEEDS_INFO", "answer": i18n.t("no_change", language), "missing": []}
     req.raw_message = (current.raw_message + " " + message).strip()
-    out = plan(app, thread_id, req, language=language, preferences=new_p)
+    out = plan(app, thread_id, req, language=language, preferences=new_p, progress=progress)
     out.update(changed=True, changes=changes)
     return out

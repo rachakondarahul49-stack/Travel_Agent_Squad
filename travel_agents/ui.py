@@ -9,6 +9,9 @@ pleasant to look at, so the agents and the API stay untouched.
 """
 from __future__ import annotations
 
+import logging
+import queue
+import threading
 import uuid
 from datetime import date, timedelta
 from html import escape
@@ -21,6 +24,8 @@ from travel_agents.i18n import L, T
 from travel_agents.contracts import TripRequest
 from travel_agents.data.destinations import CITIES
 from travel_agents.service import chat, decide, pick, plan
+
+log = logging.getLogger(__name__)
 
 EXAMPLES = [
     "Plan a relaxed veg trip from Hyderabad to Goa on 10 Jan for 3 days, 2 people, budget 40k",
@@ -74,9 +79,9 @@ def _data(results: dict, name: str) -> Any:
     return None if r.get("status") == "error" else r.get("data")
 
 
-def render_status(status: str, language: str | None = None) -> str:
+def render_status(status: str, language: str | None = None, detail: str = "") -> str:
     label, tone = STATUS_BADGES.get(status, (status.replace("_", " ").title(), "neutral"))
-    label = L(label, language)
+    label = L(label, language) + (f" · {detail}" if detail else "")
     if status == "PLANNING":  # a small train running along a track while the agents work
         return (f'<div class="tas-status tas-{tone}" role="status"><span class="tas-run" aria-hidden="true">'
                 f'<i></i></span>{_e(label)}</div>')
@@ -386,7 +391,6 @@ def chat_reply(out: dict, request: dict | None, language: str | None = None) -> 
     where = f"**{request['origin']} → {request['destination']}**" if request else "your trip"
     lines = [i18n.t("updated" if out.get("changed") else "ready", language, where=where)]
     if out.get("changed") and out.get("changes"):
-        i18n.translate(out["changes"], language)
         lines[0] += " " + i18n.t("changed", language, what=", ".join(T(c, language) for c in out["changes"]))
     if b:
         diff = _inr(b.get("difference_inr"))
@@ -633,14 +637,48 @@ def build_demo(agent_app, user_data=None) -> gr.Blocks:
         history.append({"role": "assistant", "content": text})
 
     def on_chat(message, history, thread, dashboard, language, view, request: gr.Request):
+        """Runs the agents in a worker thread and updates the status badge as each one finishes."""
         message = (message or "").strip()
         if not message:
-            return history, thread, dashboard, gr.update(), gr.update(), gr.update(), view
+            yield history, thread, dashboard, gr.update(), gr.update(), gr.update(), view
+            return
         thread = thread if thread and thread.startswith("chat-") else _new_thread("chat")
         history = [m for m in (history or []) if _text(m) != WORKING]
         if not history or _text(history[-1]) != message:
             history.append({"role": "user", "content": message})
-        out = chat(agent_app, thread, message, language=language, user=_user(request), store=user_data)
+
+        done: queue.Queue = queue.Queue()
+        result: dict = {}
+
+        def work():
+            try:
+                result["out"] = chat(agent_app, thread, message, language=language, user=_user(request), store=user_data,
+                                     progress=done.put)
+            except Exception as exc:  # noqa: BLE001 - shown to the user below
+                result["error"] = exc
+            finally:
+                done.put(None)
+
+        worker = threading.Thread(target=work, daemon=True)
+        worker.start()
+        finished = []
+        while True:
+            node = done.get()
+            if node is None:
+                break
+            label = AGENT_LABELS.get(node, (None,))[0]
+            if label:
+                finished.append(node)
+                detail = f"{L(label, language)} ✓ ({len(finished)}/{len(AGENT_LABELS)})"
+                no = gr.update()
+                yield no, no, no, render_status("PLANNING", language, detail), no, no, no
+        worker.join()
+        if "error" in result:
+            log.exception("chat failed", exc_info=result["error"])
+            yield (history, thread, render_message("Something went wrong", str(result["error"]), "bad"),
+                   render_status("ERROR", language), _approval_visible("ERROR"), gr.update(), {"kind": "html", "status": "ERROR"})
+            return
+        out = result["out"]
         status = out["status"]
         mine = gr.update()
         if status == "NEEDS_INFO":
@@ -658,9 +696,21 @@ def build_demo(agent_app, user_data=None) -> gr.Blocks:
         else:
             req = _request_from_state(agent_app, thread)
             say(history, chat_reply(out, req, language))
-            panel = render_plan(out, req, language)
+            panel = render_plan(out, req, language, translate=False)  # translated right after, see on_translate
             view = plan_view(out, req)
-        return history, thread, panel, render_status(status, language), _approval_visible(status), mine, view
+        yield history, thread, panel, render_status(status, language), _approval_visible(status), mine, view
+
+    def on_translate(language, view, history):
+        """After a plan: translate the agents' text and the chat in one Gemini call, then redraw."""
+        language = i18n.normalize(language)
+        if not needs_gemini(language):
+            return gr.update(), gr.update(), gr.update()
+        texts = [o for o in chat_originals(history) if o and o != WORKING]
+        if view and view.get("kind") == "plan":
+            texts += _plan_texts(view["out"])
+        i18n.translate(texts, language)
+        panel = render_view(view, language, translate=False)[0] if view and view.get("kind") == "plan" else gr.update()
+        return panel, translate_chat(history, language), render_hint("")
 
     def on_pick(thread, service_no, history, language, view):
         try:
@@ -775,7 +825,8 @@ def build_demo(agent_app, user_data=None) -> gr.Blocks:
         for trigger in (box.submit, send.click):
             trigger(on_echo, [box, chatbot], [box, chatbot, pending], queue=False, **quiet).then(**loading).then(
                 on_chat, [pending, chatbot, thread, dashboard, language, view],
-                [chatbot, thread, dashboard, status, approval, bookings, view], **quiet).then(None, js=BUSY_OFF)
+                [chatbot, thread, dashboard, status, approval, bookings, view], **quiet).then(None, js=BUSY_OFF).then(
+                on_translate, [language, view, chatbot], [dashboard, chatbot, hint], **quiet)
         pick_btn.click(**loading).then(on_pick, [thread, pick_input, chatbot, language, view],
                                        [dashboard, status, approval, chatbot, view], **quiet).then(None, js=BUSY_OFF)
         for btn, fn in ((approve_btn, on_approve), (reject_btn, on_reject)):
